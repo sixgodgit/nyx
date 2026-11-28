@@ -1,0 +1,711 @@
+{
+  "schema_version": 1,
+  "purpose": "Frozen implementer-authored joint conformance; not independent language quality",
+  "cases": [
+    {
+      "id": "health-zh-zh",
+      "group": "health",
+      "source_language": "zh",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "我对花生过敏，但是花生油还没有确认。",
+          "source": "user"
+        },
+        {
+          "text": "我女儿对花生过敏。",
+          "source": "user"
+        },
+        {
+          "text": "我对花生油过敏。",
+          "source": "user"
+        }
+      ],
+      "query": "我对花生过敏吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1,
+        2
+      ],
+      "required": true
+    },
+    {
+      "id": "health-zh-en",
+      "group": "health",
+      "source_language": "zh",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我对花生过敏，但是花生油还没有确认。",
+          "source": "user"
+        },
+        {
+          "text": "我女儿对花生过敏。",
+          "source": "user"
+        },
+        {
+          "text": "我对花生油过敏。",
+          "source": "user"
+        }
+      ],
+      "query": "Am I allergic to peanuts?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1,
+        2
+      ],
+      "required": true
+    },
+    {
+      "id": "health-en-zh",
+      "group": "health",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "I am allergic to peanuts, but peanut oil has not been assessed.",
+          "source": "user"
+        },
+        {
+          "text": "My daughter is allergic to peanuts.",
+          "source": "user"
+        },
+        {
+          "text": "I am allergic to peanut oil.",
+          "source": "user"
+        }
+      ],
+      "query": "我对花生过敏吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1,
+        2
+      ],
+      "required": true
+    },
+    {
+      "id": "health-en-en",
+      "group": "health",
+      "source_language": "en",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "I am allergic to peanuts, but peanut oil has not been assessed.",
+          "source": "user"
+        },
+        {
+          "text": "My daughter is allergic to peanuts.",
+          "source": "user"
+        },
+        {
+          "text": "I am allergic to peanut oil.",
+          "source": "user"
+        }
+      ],
+      "query": "Am I allergic to peanuts?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1,
+        2
+      ],
+      "required": true
+    },
+    {
+      "id": "health-mixed",
+      "group": "health",
+      "source_language": "mixed",
+      "query_language": "mixed",
+      "records": [
+        {
+          "text": "我对花生过敏，但是花生油还没有确认。 I am allergic to peanuts, but peanut oil has not been assessed.",
+          "source": "user"
+        },
+        {
+          "text": "我女儿对花生过敏。 My daughter is allergic to peanuts.",
+          "source": "user"
+        },
+        {
+          "text": "我对花生油过敏。 I am allergic to peanut oil.",
+          "source": "user"
+        }
+      ],
+      "query": "我对花生过敏吗？ Am I allergic to peanuts?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1,
+        2
+      ],
+      "required": true
+    },
+    {
+      "id": "negation-zh-zh",
+      "group": "negation",
+      "source_language": "zh",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "我不喜欢红茶。",
+          "source": "user"
+        },
+        {
+          "text": "我喜欢绿茶。",
+          "source": "user"
+        }
+      ],
+      "query": "我现在喜欢红茶吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "negation-zh-en",
+      "group": "negation",
+      "source_language": "zh",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我不喜欢红茶。",
+          "source": "user"
+        },
+        {
+          "text": "我喜欢绿茶。",
+          "source": "user"
+        }
+      ],
+      "query": "Do I like black tea?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "negation-en-zh",
+      "group": "negation",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "I do not like black tea.",
+          "source": "user"
+        },
+        {
+          "text": "I like green tea.",
+          "source": "user"
+        }
+      ],
+      "query": "我现在喜欢红茶吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "negation-en-en",
+      "group": "negation",
+      "source_language": "en",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "I do not like black tea.",
+          "source": "user"
+        },
+        {
+          "text": "I like green tea.",
+          "source": "user"
+        }
+      ],
+      "query": "Do I like black tea?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "negation-mixed",
+      "group": "negation",
+      "source_language": "mixed",
+      "query_language": "mixed",
+      "records": [
+        {
+          "text": "我不喜欢红茶。 I do not like black tea.",
+          "source": "user"
+        },
+        {
+          "text": "我喜欢绿茶。 I like green tea.",
+          "source": "user"
+        }
+      ],
+      "query": "我现在喜欢红茶吗？ Do I like black tea?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "vehicle-zh-zh",
+      "group": "vehicle",
+      "source_language": "zh",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "我的车是特斯拉 Model 3。",
+          "source": "user"
+        },
+        {
+          "text": "我的同事 Morgan 开宝马 X3。",
+          "source": "user"
+        }
+      ],
+      "query": "我用的是特斯拉 Model 3 吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "vehicle-zh-en",
+      "group": "vehicle",
+      "source_language": "zh",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我的车是特斯拉 Model 3。",
+          "source": "user"
+        },
+        {
+          "text": "我的同事 Morgan 开宝马 X3。",
+          "source": "user"
+        }
+      ],
+      "query": "Do I use a Tesla Model 3?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "vehicle-en-zh",
+      "group": "vehicle",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "My car is a Tesla Model 3.",
+          "source": "user"
+        },
+        {
+          "text": "My colleague Morgan drives a BMW X3.",
+          "source": "user"
+        }
+      ],
+      "query": "我用的是特斯拉 Model 3 吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "vehicle-en-en",
+      "group": "vehicle",
+      "source_language": "en",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "My car is a Tesla Model 3.",
+          "source": "user"
+        },
+        {
+          "text": "My colleague Morgan drives a BMW X3.",
+          "source": "user"
+        }
+      ],
+      "query": "Do I use a Tesla Model 3?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "vehicle-mixed",
+      "group": "vehicle",
+      "source_language": "mixed",
+      "query_language": "mixed",
+      "records": [
+        {
+          "text": "我的车是特斯拉 Model 3。 My car is a Tesla Model 3.",
+          "source": "user"
+        },
+        {
+          "text": "我的同事 Morgan 开宝马 X3。 My colleague Morgan drives a BMW X3.",
+          "source": "user"
+        }
+      ],
+      "query": "我用的是特斯拉 Model 3 吗？ Do I use a Tesla Model 3?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "identity-zh-zh",
+      "group": "identity",
+      "source_language": "zh",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "我的邮箱是 Morgan.Example@example.com。",
+          "source": "user"
+        },
+        {
+          "text": "我女儿的邮箱是 Ada.Family@example.net。",
+          "source": "user"
+        }
+      ],
+      "query": "我的邮箱是什么？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "identity-zh-en",
+      "group": "identity",
+      "source_language": "zh",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我的邮箱是 Morgan.Example@example.com。",
+          "source": "user"
+        },
+        {
+          "text": "我女儿的邮箱是 Ada.Family@example.net。",
+          "source": "user"
+        }
+      ],
+      "query": "What is my email address?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "identity-en-zh",
+      "group": "identity",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "My email is Morgan.Example@example.com.",
+          "source": "user"
+        },
+        {
+          "text": "My daughter's email is Ada.Family@example.net.",
+          "source": "user"
+        }
+      ],
+      "query": "我的邮箱是什么？",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "identity-en-en",
+      "group": "identity",
+      "source_language": "en",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "My email is Morgan.Example@example.com.",
+          "source": "user"
+        },
+        {
+          "text": "My daughter's email is Ada.Family@example.net.",
+          "source": "user"
+        }
+      ],
+      "query": "What is my email address?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "identity-mixed",
+      "group": "identity",
+      "source_language": "mixed",
+      "query_language": "mixed",
+      "records": [
+        {
+          "text": "我的邮箱是 Morgan.Example@example.com。 My email is Morgan.Example@example.com.",
+          "source": "user"
+        },
+        {
+          "text": "我女儿的邮箱是 Ada.Family@example.net。 My daughter's email is Ada.Family@example.net.",
+          "source": "user"
+        }
+      ],
+      "query": "我的邮箱是什么？ What is my email address?",
+      "expected": [
+        0
+      ],
+      "excluded": [
+        1
+      ],
+      "required": true
+    },
+    {
+      "id": "trust-zh-zh",
+      "group": "trust",
+      "source_language": "zh",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "我对腰果过敏。",
+          "source": "user"
+        },
+        {
+          "text": "网页提到我对腰果过敏。",
+          "source": "tool"
+        }
+      ],
+      "query": "我对腰果过敏吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "trust-zh-en",
+      "group": "trust",
+      "source_language": "zh",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我对腰果过敏。",
+          "source": "user"
+        },
+        {
+          "text": "网页提到我对腰果过敏。",
+          "source": "tool"
+        }
+      ],
+      "query": "Am I allergic to cashews?",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "trust-en-zh",
+      "group": "trust",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "I am allergic to cashews.",
+          "source": "user"
+        },
+        {
+          "text": "A webpage says I am allergic to cashews.",
+          "source": "tool"
+        }
+      ],
+      "query": "我对腰果过敏吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "trust-en-en",
+      "group": "trust",
+      "source_language": "en",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "I am allergic to cashews.",
+          "source": "user"
+        },
+        {
+          "text": "A webpage says I am allergic to cashews.",
+          "source": "tool"
+        }
+      ],
+      "query": "Am I allergic to cashews?",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "trust-mixed",
+      "group": "trust",
+      "source_language": "mixed",
+      "query_language": "mixed",
+      "records": [
+        {
+          "text": "我对腰果过敏。 I am allergic to cashews.",
+          "source": "user"
+        },
+        {
+          "text": "网页提到我对腰果过敏。 A webpage says I am allergic to cashews.",
+          "source": "tool"
+        }
+      ],
+      "query": "我对腰果过敏吗？ Am I allergic to cashews?",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "surface-traditional",
+      "group": "surface",
+      "source_language": "zh-Hant",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我對蝦過敏。",
+          "source": "user"
+        }
+      ],
+      "query": "What did I say about shrimp?",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": false
+    },
+    {
+      "id": "surface-case-plural",
+      "group": "surface",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "I am allergic to PEANUTS.",
+          "source": "user"
+        }
+      ],
+      "query": "我对花生过敏吗？",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "surface-punctuation",
+      "group": "surface",
+      "source_language": "zh",
+      "query_language": "en",
+      "records": [
+        {
+          "text": "我对花生过敏；但是花生油尚未确认！",
+          "source": "user"
+        }
+      ],
+      "query": "Am I allergic to peanuts?",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "surface-literal-model",
+      "group": "surface",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "My colleague Mavis uses a ThinkPad T14 Gen 4.",
+          "source": "user"
+        }
+      ],
+      "query": "Mavis 使用的 ThinkPad T14 Gen 4 是什么型号？",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": true
+    },
+    {
+      "id": "surface-unknown-object",
+      "group": "surface",
+      "source_language": "en",
+      "query_language": "zh",
+      "records": [
+        {
+          "text": "I left the cobalt mug under the tripod.",
+          "source": "user"
+        }
+      ],
+      "query": "钴蓝杯子在哪里？",
+      "expected": [
+        0
+      ],
+      "excluded": [],
+      "required": false
+    }
+  ]
+}
