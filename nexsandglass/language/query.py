@@ -7,7 +7,7 @@ import unicodedata
 
 from .ontology import ALIASES
 
-QUERY_POLICY_VERSION = "1"
+QUERY_POLICY_VERSION = "2"
 MAX_QUERY_CHARS = 2000
 MAX_EVIDENCE_CHARS = 8000
 MAX_TERMS = 12
@@ -42,6 +42,7 @@ _FAMILY = re.compile(r"(?:我(?:的)?|my\s+)(女儿|女兒|daughter|儿子|兒�
 _FAMILY_KEYS = {"女儿": "daughter", "女兒": "daughter", "儿子": "son", "兒子": "son",
                 "妈妈": "mother", "母亲": "mother", "mom": "mother", "爸爸": "father", "父亲": "father", "dad": "father",
                 "妻子": "wife", "丈夫": "husband"}
+_OWN_FIELD = r"(?:email(?:\s+address)?|phone(?:\s+number)?|car|vehicle|home|address)"
 
 
 def _scope(text, *, query):
@@ -52,7 +53,9 @@ def _scope(text, *, query):
             return None
         name = family.group(1).lower()
         return _FAMILY_KEYS.get(name, name)
-    pattern = r"我(?:对|喜欢|不喜欢|住|使用)|\b(?:am i|do i|where do i|i (?:like|live|use))\b" if query else r"^\s*(?:我|i\b)"
+    pattern = (r"我(?:对|喜欢|不喜欢|住|使用)|我(?:的)?(?:邮箱|郵箱|电话|電話|车|車|住处|住處|地址)"
+               r"|\b(?:am i|do i|where do i|i (?:like|live|use))\b|\bmy\s+" + _OWN_FIELD + r"\b"
+               if query else r"^\s*(?:我|i\b|my\s+" + _OWN_FIELD + r"\b)")
     return "owner" if re.search(pattern, text, re.I) else None
 
 

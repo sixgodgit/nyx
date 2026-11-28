@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "baseline_product_commit": "14c1e97264f0dd05a1e296eea810f0a659550027",
+  "joint_fixture_freeze": "1a06740",
+  "host_filter_baseline_commit": "43c9992452db25ca2250907c0b8d843c16cf128c",
+  "corpus_sha256": {
+    "language": "2c8f9a8f2fd39ac81e7febee3fd0db8595792115c4eeae81e752913b6a4efd49",
+    "time": "38467996e0cad233c5df4e6920de9fe0b51d7653c303d7087a1953586f46d329",
+    "presentation": "e8cb1ab48958ce1d4f2f868ace302e3ad445ddb4fbfdb31ec0bb26a9d1c5f617",
+    "recall": "c036fe34f429755b302dae388416c87af3d2bf1e69b8f490e43b724275423a0f",
+    "acceptance": "e2e5ae2bf2e8aee4def66e2db6f1cd34445838c06e881e1bbae0dcffac675f77"
+  },
+  "language_recall_minimum": {
+    "zh->zh": 12,
+    "en->en": 12,
+    "zh->en": 10,
+    "en->zh": 10,
+    "mixed->mixed": 12
+  },
+  "recall_minimum": {
+    "alias": 12,
+    "structure": 4,
+    "open": {
+      "off": 0,
+      "local": 3
+    }
+  },
+  "joint_checks": [
+    "budget",
+    "canonical_read_unchanged",
+    "correlation",
+    "evidence_bound_to_this_store",
+    "expired_not_applicable",
+    "external_never_trusted",
+    "external_not_owner_profile",
+    "journal_byte_exact_roundtrip",
+    "metadata_cannot_select_store",
+    "no_specified_negative",
+    "provenance_unchanged",
+    "quarantined_not_recalled",
+    "restored_source_and_id",
+    "visible_target_returns",
+    "wrong_language_rejected",
+    "wrong_revision_rejected",
+    "zero_budget_empty"
+  ],
+  "host_checks": [
+    "canonical_id_and_text_retained",
+    "delivery_not_invented",
+    "explicit_frame_in_http",
+    "hermes_budget",
+    "hermes_drop_after_forget",
+    "hermes_prefetch_original",
+    "hermes_restored",
+    "hermes_source_trace",
+    "hermes_system_original",
+    "http_context_original",
+    "http_context_source_and_digest",
+    "http_delivery_not_invented",
+    "http_drop_after_forget",
+    "http_recall_original",
+    "http_restored",
+    "journal_byte_exact",
+    "real_hermes_module",
+    "real_tool_preview",
+    "real_tool_quarantine",
+    "real_tool_restore"
+  ],
+  "model": {
+    "ready": true,
+    "device": "cpu",
+    "dimension": 384,
+    "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "files_sha256": {
+      "model.safetensors": "eaa086f0ffee582aeb45b36e34cdd1fe2d6de2bef61f8a559a1bbc9bd955917b",
+      "config.json": "6300193cb75e01cf80c96decef7187dfb33094d97cc1490b7ead6ff134476e4e",
+      "modules.json": "8f4b264b80206c830bebbdcae377e137925650a433b689343a63bdc9b3145460",
+      "tokenizer.json": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+      "1_Pooling/config.json": "4be450dde3b0273bb9787637cfbd28fe04a7ba6ab9d36ac48e92b11e350ffc23"
+    },
+    "packages": {
+      "torch": "2.6.0+cpu",
+      "sentence-transformers": "3.4.1",
+      "transformers": "4.49.0"
+    }
+  },
+  "hosts": {
+    "hermes": "1047b6411692fccadc49dece77a1f24a87639f87",
+    "conduit": "8c157894c95df03b2f4a4306d9eb8e1a27c786c1"
+  },
+  "allowed_scope": [
+    "M2-01 core implementation on existing no-vector or pinned-local text/startup paths"
+  ],
+  "unmeasured": [
+    "API semantic quality",
+    "live ASR and transcript revisions",
+    "deployed server authentication and phone audio",
+    "answer-model memory utilization",
+    "general language equivalence and independent blind quality"
+  ]
+}
