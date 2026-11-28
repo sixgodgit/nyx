@@ -2,7 +2,6 @@
   "schema_version": 1,
   "baseline_product_commit": "14c1e97264f0dd05a1e296eea810f0a659550027",
   "joint_fixture_freeze": "1a06740",
-  "host_filter_baseline_commit": "43c9992452db25ca2250907c0b8d843c16cf128c",
   "corpus_sha256": {
     "language": "2c8f9a8f2fd39ac81e7febee3fd0db8595792115c4eeae81e752913b6a4efd49",
     "time": "38467996e0cad233c5df4e6920de9fe0b51d7653c303d7087a1953586f46d329",
@@ -97,5 +96,6 @@
     "deployed server authentication and phone audio",
     "answer-model memory utilization",
     "general language equivalence and independent blind quality"
-  ]
+  ],
+  "baseline_runner_note": "Baseline and candidate must use the hardened source-ID exclusion runner; each report pins its own clean source commit."
 }

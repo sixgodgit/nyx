@@ -53,3 +53,11 @@ def test_general_and_unknown_cues_keep_their_existing_scope():
     items=[SimpleNamespace(content="The service needs a new deployment.", provenance="wthread", vector_score=None)]
     assert relevance.keep("What should I do?", items) == items
     assert plan("How do Morgan and Mavis use their laptops?").subject is None
+
+
+@pytest.mark.parametrize("role", ["daughter", "son", "wife"])
+def test_derived_fact_subjects_obey_the_same_explicit_scope(role):
+    rows = [SimpleNamespace(content=text, provenance="wthread", vector_score=None) for text in (
+        "user email is owner@example.com", f"user's {role} email is family@example.net")]
+    assert relevance.keep("What is my email?", rows) == rows[:1]
+    assert relevance.keep(f"Compare my {role} and me.", rows) == rows

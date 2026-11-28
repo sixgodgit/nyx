@@ -38,7 +38,7 @@ _LEFT_MODIFIER = re.compile(r"(?:\b(?:raw|roasted|salted|unsalted|refined|unrefi
 _RIGHT_MODIFIER = re.compile(r"^(?:\s+(?:oil|butter|flour|powder|sauce|protein|extract|milk)\b|油|酱|醬|粉|蛋白|提取物|汁)", re.I)
 _SHORT_LEFT = re.compile(r"(?:对|對|的|吃|喝|爱|愛|喜欢|喜歡|讨厌|討厭|买了|買了|吃了|吃过|吃過|提过|提過|提到|关于|關於|有|是)$")
 _SHORT_RIGHT = re.compile(r"^(?:过敏|過敏|可以|能|会|會|有|的|吗|嗎|呢|不|也|和|与|與|是|在)")
-_FAMILY = re.compile(r"(?:我(?:的)?|my\s+)(女儿|女兒|daughter|儿子|兒子|son|妈妈|母亲|mother|mom|爸爸|父亲|father|dad|妻子|wife|丈夫|husband)(?![a-z])", re.I)
+_FAMILY = re.compile(r"(?:我(?:的)?|my\s+|user['’]s\s+)(女儿|女兒|daughter|儿子|兒子|son|妈妈|母亲|mother|mom|爸爸|父亲|father|dad|妻子|wife|丈夫|husband)(?![a-z])", re.I)
 _FAMILY_KEYS = {"女儿": "daughter", "女兒": "daughter", "儿子": "son", "兒子": "son",
                 "妈妈": "mother", "母亲": "mother", "mom": "mother", "爸爸": "father", "父亲": "father", "dad": "father",
                 "妻子": "wife", "丈夫": "husband"}

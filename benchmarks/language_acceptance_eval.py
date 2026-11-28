@@ -99,7 +99,9 @@ def evaluate_case(case, root, backend=None):
         target_visible = all(i in visible for i in case["expected"])
         checks = {
             "evidence_bound_to_this_store": evidence <= set(ids),
-            "no_specified_negative": not any(i in visible for i in case["excluded"]),
+            # Derived facts may render a summary instead of the full source
+            # quote. Reject excluded source IDs even when that quote is absent.
+            "no_specified_negative": not {ids[i] for i in case["excluded"]} & evidence,
             "canonical_read_unchanged": all(memid.get(mid) == row for mid,row in before.items()),
             "budget": packet.est_tokens <= request.token_budget,
             "correlation": packet.matches_request(request),
