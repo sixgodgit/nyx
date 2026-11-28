@@ -5,7 +5,7 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
-### v7.26.0 (2026-11-27) — Bilingual memory and Windows forgetting
+### v7.26.0 (2026-11-28) — Bilingual memory and Windows forgetting
 
 - Added explicit Chinese/English rule adapters, stable typed concept keys and bounded exact aliases. Original quotes,
   canonical IDs, source trust and store selection remain separate from language metadata.

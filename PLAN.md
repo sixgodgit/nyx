@@ -1,13 +1,13 @@
 **Nyx 执行计划与进度**
 
-更新日期：2026-11-27。设计基线：v7.24.1 / `4f05ddbf9860517fbd7f84cd2c15aa70bfcc13e6`。
+更新日期：2026-11-28。设计基线：v7.24.1 / `4f05ddbf9860517fbd7f84cd2c15aa70bfcc13e6`。
 
 本文件是仓库内的执行进度入口，供当前及后续 Codex 工作续接；不代表已写入 Codex 原生任务面板。每个阶段的实施方案、验收与回退要求见对应文档。状态按证据更新，不以推测的百分比表示完成度。
 
 **当前优先顺序**
 
 1. M1 已发布 v7.25.0；继续保留现有接口和用户数据。
-2. issue #39 已通过 PR #42 合入 main，主分支 CI 通过；按用户当前授权准备 7.26.0 发布，包含 LANG-00 至 LANG-05 与 Windows 修复。完成发布后，下一开发项仍为 LANG-06。
+2. 7.26.0 已正式发布到 GitHub 与 PyPI，包含 LANG-00 至 LANG-05 和 issue #39 的 Windows 修复。下一开发项仍为 LANG-06，M2 继续等待共同验收。
 3. M1 与 LANG 均验收后，推进 M2 连续交互。
 4. 随后依次推进 M3 动态世界、M4 经验闭环、M5 多设备与生态。
 
@@ -18,7 +18,7 @@
 | 工作流 | 当前进度 | 下一项 | 进入条件 | 方案 |
 | --- | --- | --- | --- | --- |
 | M1 内核收敛 | M1-01 至 M1-06 已验收并发布 v7.25.0 | LANG-06；实际语音部署另待连通验证 | 保留现有数据与接口，逐路径验收 | [M1 方案](docs/plans/m1-core.md) |
-| LANG 语言解耦 | LANG-00/01/02/03/04/05 已验收并经 PR #41 合入 main；纳入 7.26.0 发布准备，完整工作流未完成 | 发布完成后继续 LANG-06 | 与 M1 契约协调 | [语言方案](docs/plans/language-decoupling.md) |
+| LANG 语言解耦 | LANG-00/01/02/03/04/05 已验收并经 PR #41 合入 main，已随 7.26.0 发布；完整工作流未完成 | LANG-06 共同验收 | 与 M1 契约协调 | [语言方案](docs/plans/language-decoupling.md) |
 | M2 连续交互 | 跨厂商语音调查完成；新增自动调度未开发；已有开场事实能力已进入 notifier 0.185.0 | 工作记忆与客户端能力边界 | M1 + LANG 验收 | [M2 方案](docs/plans/m2-continuous-interaction.md)、[语音接入调查](docs/plans/m2-voice-memory.md) |
 | M3 动态世界 | 已规划，未开发 | 固定一个动态找物任务 | M1 + LANG + M2 任务上下文稳定 | [M3 方案](docs/plans/m3-world-state.md) |
 | M4 经验闭环 | 已规划，未开发 | 任务经历、动作与结果契约 | M3 可记录可信状态变化 | [M4 方案](docs/plans/m4-experience.md) |
@@ -43,10 +43,10 @@
 | --- | --- | --- | --- |
 | LANG-00 | 中英文及混合输入的冻结基线与留出数据 | 已冻结并完成前后对照 | [60 个合成样例](docs/language-adapters.md)，按人物/事件分组；冻结提交 `134f7c1`，画像与历史检索单独计量；不是独立盲测质量证明 |
 | LANG-01 | 输入语言、回复偏好、locale、timezone 的独立契约 | 实现与验证完成，已随 M1 兼容发布 | [LanguageContext](docs/language-context.md)；53 项专项测试纳入全量；缺省导出兼容，输入/回复偏好独立，元数据不充当授权 |
-| LANG-02 | 语言适配层、稳定语义键及实体别名 | 验收完成并经 PR #41 合入 main；尚未发布新包 | [适配器及边界](docs/language-adapters.md)；41 项新增测试纳入全量；已知精确别名关联、旧标签兼容，保留原话/ID/来源及带条件健康声明 |
-| LANG-03 | 中英文时间、否定、取消及跨语言更正 | 本地与四版本 CI 验收完成并经 PR #41 合入 main；尚未发布新包 | [时间与更正政策](docs/language-time.md)；原时间框架回放、明确歧义、否定输出、唯一事件关联与导入/删除恢复 |
-| LANG-04 | 词法与可选跨语言语义召回的融合 | 本地及四版本 CI 验收完成并经 PR #41 合入 main；尚未发布新包 | [召回政策与实测](docs/language-recall.md)；有界精确别名、类型冲突约束、真实本地模型及未测 API 分开记录 |
-| LANG-05 | 原文、结构化事实与呈现语言分离 | 本地及四版本 CI 验收完成并经 PR #41 合入 main；尚未发布新包 | [呈现分离与限制](docs/language-presentation.md)；默认兼容、引用绑定、共享预算、来源/事实字段不改、配置独立 |
+| LANG-02 | 语言适配层、稳定语义键及实体别名 | 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [适配器及边界](docs/language-adapters.md)；41 项新增测试纳入全量；已知精确别名关联、旧标签兼容，保留原话/ID/来源及带条件健康声明 |
+| LANG-03 | 中英文时间、否定、取消及跨语言更正 | 本地与四版本 CI 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [时间与更正政策](docs/language-time.md)；原时间框架回放、明确歧义、否定输出、唯一事件关联与导入/删除恢复 |
+| LANG-04 | 词法与可选跨语言语义召回的融合 | 本地及四版本 CI 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [召回政策与实测](docs/language-recall.md)；有界精确别名、类型冲突约束、真实本地模型及未测 API 分开记录 |
+| LANG-05 | 原文、结构化事实与呈现语言分离 | 本地及四版本 CI 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [呈现分离与限制](docs/language-presentation.md)；默认兼容、引用绑定、共享预算、来源/事实字段不改、配置独立 |
 | LANG-06 | 中英四向、混说及宿主端到端验收 | 待执行 | 前述任务；通过共同门禁后才放行 M2 |
 
 **M2–M5 子任务**
@@ -100,7 +100,7 @@ M1-03 的已有证据，日期 2026-11-22：
 
 **Git 分支与续接方式**
 
-M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成此前成果，加入 M1-04/05、验收与 LANG-01 元数据。原 `work` 和 M1 分支保留。语言分支 `codex/language-decoupling` 从 `d78016d634e98231cfda31ea4051b39000b5a337` 创建，LANG-00/02/03/04/05 已经 [PR #41](https://github.com/sixgodgit/nyx/pull/41) 合入主分支，合并提交 `857e3d8fe7d228e4b1519828c66572dc597446c6`；尚未发布新包。以下各批交付记录保留当时的验证与发布状态，当前状态以本段及上方任务表为准。本轮 issue #39 使用从该主分支基线创建的独立工作树 `/workspace/nyx-issue39`、分支 `codex/fix-39-windows-forget`，见 [PR #42](https://github.com/sixgodgit/nyx/pull/42)；未重做或撤销既有语言功能。
+M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成此前成果，加入 M1-04/05、验收与 LANG-01 元数据。原 `work` 和 M1 分支保留。语言分支 `codex/language-decoupling` 从 `d78016d634e98231cfda31ea4051b39000b5a337` 创建，LANG-00/02/03/04/05 已经 [PR #41](https://github.com/sixgodgit/nyx/pull/41) 合入主分支，合并提交 `857e3d8fe7d228e4b1519828c66572dc597446c6`；LANG-00 至 LANG-05 已随 7.26.0 发布。以下各批交付记录保留当时的验证与发布状态，当前状态以本段及上方任务表为准。本轮 issue #39 使用从该主分支基线创建的独立工作树 `/workspace/nyx-issue39`、分支 `codex/fix-39-windows-forget`，见 [PR #42](https://github.com/sixgodgit/nyx/pull/42)；未重做或撤销既有语言功能。
 
 | 工作流 | 计划分支名 | 创建基线 / 规则 |
 | --- | --- | --- |
@@ -189,7 +189,7 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 
 **issue #39：Windows 遗忘与恢复修复（2026-11-27）**
 
-- [issue #39](https://github.com/sixgodgit/nyx/issues/39) 已经 [PR #42](https://github.com/sixgodgit/nyx/pull/42) 合入 main `0efcbb4f27caf50fc9316a500c93dbe3c425102d`，issue 已关闭；[主分支六项 CI #46078436427](https://github.com/sixgodgit/nyx/actions/runs/46078436427) 全部通过。修复纳入 7.26.0 发布准备，未访问或修改用户服务器。LANG-06 尚未实施，M2 门禁保持不变。
+- [issue #39](https://github.com/sixgodgit/nyx/issues/39) 已经 [PR #42](https://github.com/sixgodgit/nyx/pull/42) 合入 main `0efcbb4f27caf50fc9316a500c93dbe3c425102d`，issue 已关闭；[主分支六项 CI #46078436427](https://github.com/sixgodgit/nyx/actions/runs/46078436427) 全部通过。修复已随 7.26.0 发布，未访问或修改用户服务器。LANG-06 尚未实施，M2 门禁保持不变。
 - `_redact_journal` 与 `_redact_backup` 的读取句柄在原子替换之前显式关闭，重写保持流式处理和原有 journal lock。Windows CI 发现直接并发索引写入也会碰到替换冲突，`_write_idx` 改为使用既有可重入索引锁，与重建和后台持久化协调；未修改锁的授权边界。
 - 日志与备份使用字节流保留 LF/CRLF、混合换行及末尾无换行；恢复仅替换已验证的脱敏占位行。保存恢复原文时按物理行处理，避免 U+2028/NEL 被 `str.splitlines()` 错拆并截断原文。保留原 ID、未删除内容及行位置。重复 Windows CI 又发现另一进程的短暂读取也可能阻止替换，因此 `atomic_write` 仅对 Windows WinError 5/32/33 最多重试 6 次，总等待 0.31 秒；只重试替换，不重复写入或删除逻辑。其他平台保持原有行为；持续占用或读取失败仍报错、保留原文件并清理临时文件，无权限绕过或非原子降级。
 - 新增 23 个回归场景，包含可在 POSIX 复现的 Windows 文件共享限制、流式读写约束、主日志/备份完整往返、Unicode 分隔符、重试耗尽/不适用/成功分支、故障清理与原生 Windows 对照。首次回归明确复现旧代码的句柄/EOL 错误；Unicode 截断亦在补修前复现。最终本地删除/恢复/并发/分配故障子集为 **63 通过、1 跳过**，跳过项仅需原生 Windows。
@@ -204,3 +204,13 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - 包版本、打包 manifest、两份仓库安装 manifest/依赖下界及中英文 README 统一为 7.26.0。先在发布分支完成全量、安装和实际流水线预演，再推标签发布；确认 PyPI 新包可下载后才把依赖下界合入 main，避免主分支安装指向尚未上架的包。
 - 发行范围为 LANG-00 至 LANG-05 和 issue #39；LANG-06 共同验收、M2 自动逐轮语音调度及用户服务器/真机仍未完成。既有评测限制保留，不把发布当作语言等效、模型利用率或具身任务效果证明。
 - 正式发布、产物哈希、流水线与主分支集成结果在完成后另行补记；当前仅是发布准备状态。
+
+**7.26.0 正式发布记录（2026-11-28）**
+
+- [GitHub Release v7.26.0](https://github.com/sixgodgit/nyx/releases/tag/v7.26.0) 已于 2026-11-28 发布，非草稿、非预发布，公开页面实测 HTTP 200；[PyPI 7.26.0](https://pypi.org/project/nyx-memory/7.26.0/) 的 wheel/sdist 均已上架且未撤回。
+- 版本准备已经 [PR #43](https://github.com/sixgodgit/nyx/pull/43) 合入 main。标签 `v7.26.0` 指向 `358367c1a21bd2b05b6095e24b2f01b728541bd6`，与已完成的[主分支六项 CI #46079666903](https://github.com/sixgodgit/nyx/actions/runs/46079666903) 完全相同，包含 Linux 四版本全量及 Windows 3.10/3.14 专项与重复并发压力验证。
+- [正式 Release 流水线 #46179802304](https://github.com/sixgodgit/nyx/actions/runs/46179802304) 的 Python 3.10–3.13 全量、构建/干净 wheel smoke、标签一致性及 OIDC PyPI 上传全部成功。此前只有准备分支、没有标签，因此不会自动触发本流水线；本轮补齐标签和正式 Release。
+- 发布候选包隔离验证：Python 3.12 全量 **1404 通过、3 跳过**，启用真实 Hermes 源码；官方 Conduit 0.202.2 的实际 HTTP 集成 **1 通过**，保留其已记录的冷索引回退选项。复用既有测试依赖，并在专用环境安装 7.26.0，避免旧 7.25.0 安装包与源码版本混用。跳过项及各轮重叠不累加为新全量数。
+- 从公网 PyPI 在全新环境安装 7.26.0，通过五种日志/备份逐字节删除恢复、跨语言召回/呈现与遗忘恢复检查。所有 **136 个 Python/manifest 文件**在源码、CI wheel 与公网安装之间逐字节一致，未混入数据或模型。CI 两份产物 SHA256 与 PyPI 完全一致：wheel `0199890d4bedd14f7f7e3531e0fde4541070a86d097730185bc8ad6879e2ef27`；sdist `8ef1f8806008e55f5fa823be9676542aa7275b1980fa6a033e6d14e5cb462495`。
+- GitHub 附件上传端点返回 401；正式 Release 正文已提供上述相同已校验产物的 PyPI 直接下载链接与 SHA256，源码归档由正式标签提供。GitHub Release 本身已公开可用。
+- 发布后的本次变更仅补记外部结果和当前进度，并将 Changelog 日期对齐实际发布日；运行时代码及 manifest 与标签保持一致。未访问、部署或重启用户服务器；LANG-06、M2 调度与真机模型利用率仍待验收。
