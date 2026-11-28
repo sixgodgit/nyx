@@ -214,3 +214,12 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - 从公网 PyPI 在全新环境安装 7.26.0，通过五种日志/备份逐字节删除恢复、跨语言召回/呈现与遗忘恢复检查。所有 **136 个 Python/manifest 文件**在源码、CI wheel 与公网安装之间逐字节一致，未混入数据或模型。CI 两份产物 SHA256 与 PyPI 完全一致：wheel `0199890d4bedd14f7f7e3531e0fde4541070a86d097730185bc8ad6879e2ef27`；sdist `8ef1f8806008e55f5fa823be9676542aa7275b1980fa6a033e6d14e5cb462495`。
 - GitHub 附件上传端点返回 401；正式 Release 正文已提供上述相同已校验产物的 PyPI 直接下载链接与 SHA256，源码归档由正式标签提供。GitHub Release 本身已公开可用。
 - 发布后的本次变更仅补记外部结果和当前进度，并将 Changelog 日期对齐实际发布日；运行时代码及 manifest 与标签保持一致。未访问、部署或重启用户服务器；LANG-06、M2 调度与真机模型利用率仍待验收。
+
+**README 可读性整理（2026-11-28）**
+
+- 文档分支 `codex/readme-refresh` 基于 main `0f8c63d`，重写中英文首页：847 / 726 行分别缩至 273 / 265 行。统一标题、徽章、导航与章节层级，优先展示 Hermes/MCP/Python 接入、记忆控制、常用配置和 7.26 的实际能力。
+- 完整安装选项、模块、配置、工具、隐私、FAQ 与历史版本说明移入 [English reference](docs/reference.md) / [中文参考手册](docs/reference.zh-CN.md)；全部历史评测表、方法、失败案例、许可与复现命令移入 [English benchmarks](docs/benchmarks.md) / [中文评测](docs/benchmarks.zh-CN.md)。历史数字保持原版本语境，未重新运行质量或性能基准。
+- 保留 `privacy`、`benchmark`、`known-limitations`、`mcp-tools` 锚点及原项目归属；校正旧版“日志可重建全部元数据”、单进程单目录和语言显示等说明，新增共同预算、观察时间框架与回答偏好的入口。LANG-06 与逐句语音召回继续标为待完成。
+- 本地校验 192 处仓库链接/锚点、JSON 配置和代码围栏通过；迁移前后中英文评测表逐行一致。两个 Python 入门示例均在临时目录用已发布 7.26.0 包执行通过，MCP 工具数量与实际导出匹配。
+- GitHub Markdown 与 PyPI Markdown 渲染通过；实际 Chromium 检查中英文各 1440px / 390px 视口，页面无横向溢出、徽章无破图，已查看桌面和窄屏截图。构建与启用 Markdown 渲染器的严格 Twine 校验通过。
+- 本次只交付文档，不更改运行时代码、版本或已发布的包。审阅、CI 与主分支合入状态由文档分支的 PR 独立记录。
