@@ -113,7 +113,7 @@ def evaluate(folder: Path, source_commit: str) -> dict:
                     check(f"hosts:{row['id']}", row["passed"] is True
                           and set(row["checks"]) == set(policy["host_checks"])
                           and all(v is True for v in row["checks"].values())
-                          and all(row[h + "_commit"] == commit and row[h + "_dirty"] is False
+                          and all(row[h + "_commit"] == commit and row[h + "_source_matches_head"] is True
                                   for h, commit in policy["hosts"].items()))
         except (ValueError, KeyError, TypeError):
             check(f"{name}:valid_contract_fields", False)

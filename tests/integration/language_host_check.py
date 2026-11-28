@@ -7,7 +7,7 @@ does not exercise Dashboard authentication, audio or an answer model.
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
+from hashlib import sha1, sha256
 import importlib.metadata as md
 import importlib.util
 import inspect
@@ -32,6 +32,35 @@ def dirty(path):
     return bool(subprocess.check_output(["git", "-C", str(path), "status", "--porcelain"], text=True).strip())
 
 
+def source_matches_head(path):
+    # Some upstream blobs contain CRLF despite their own text/eol=lf rule.
+    # Compare raw blobs, allowing only Git-declared PowerShell CRLF checkout.
+    # Status alone calls an untouched clone dirty for the upstream YAML blob.
+    tree = subprocess.check_output(["git", "-C", str(path), "ls-tree", "-rz", "HEAD"])
+    if subprocess.check_output(["git", "-C", str(path), "ls-files", "--others", "--exclude-standard"]):
+        return False
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, name = entry.split(b"\t", 1)
+        mode, kind, digest = metadata.split()
+        if kind != b"blob":
+            return False
+        file = path/os.fsdecode(name)
+        try:
+            raw = os.fsencode(os.readlink(file)) if mode == b"120000" else file.read_bytes()
+        except OSError:
+            return False
+        def blob_hash(value):
+            return sha1(b"blob " + str(len(value)).encode() + b"\0" + value).hexdigest()
+        if blob_hash(raw) != digest.decode():
+            attribute = subprocess.check_output(["git", "-C", str(path), "check-attr", "-z", "eol", "--", os.fsdecode(name)])
+            if not (file.suffix == ".ps1" and attribute.endswith(b"\0crlf\0")
+                    and blob_hash(raw.replace(b"\r\n", b"\n")) == digest.decode()):
+                return False
+    return True
+
+
 def run_case(case, root):
     from benchmarks.language_acceptance_eval import configure
     configure(root)
@@ -49,11 +78,12 @@ def run_case(case, root):
     (home/"config.yaml").write_text("memory:\n  provider: nyx\n")
     import plugins.memory as pm
     from agent.memory_manager import MemoryManager
+    provider = pm._load_provider_from_entry_point(
+        md.EntryPoint(name="nyx", value="nexsandglass_hermes", group=pm.ENTRY_POINTS_GROUP), register_skills=False)
+    # Let the real entry point apply nyx.json before core fixes import-time paths.
     from nexsandglass.core import clock, memid
     from nexsandglass.runtime import StoreContext
     clock.set_global("2026-11-14 12:00:00")
-    provider = pm._load_provider_from_entry_point(
-        md.EntryPoint(name="nyx", value="nexsandglass_hermes", group=pm.ENTRY_POINTS_GROUP), register_skills=False)
     manager = MemoryManager()
     manager.add_provider(provider)
     manager.initialize_all(case["id"], platform="cli", agent_context="primary")
@@ -121,7 +151,9 @@ def run_case(case, root):
         return {"id": case["id"], "direction": case["source_language"]+"->"+case["query_language"],
                 "checks": checks, "passed": all(checks.values()), "response_language": response,
                 "hermes_commit": revision(hermes), "conduit_commit": revision(conduit),
-                "hermes_dirty": dirty(hermes), "conduit_dirty": dirty(conduit)}
+                "hermes_dirty": dirty(hermes), "conduit_dirty": dirty(conduit),
+                "hermes_source_matches_head": source_matches_head(hermes),
+                "conduit_source_matches_head": source_matches_head(conduit)}
     finally:
         if api is not None:
             api.memory._memory_providers.clear()

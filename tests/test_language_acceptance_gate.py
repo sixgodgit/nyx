@@ -42,7 +42,7 @@ def reports(tmp_path):
                 elif name == "hosts":
                     row["checks"] = {k: True for k in policy["host_checks"]}
                     for host, commit in policy["hosts"].items():
-                        row.update({host+"_commit": commit, host+"_dirty": False})
+                        row.update({host+"_commit": commit, host+"_dirty": False, host+"_source_matches_head": True})
                 rows.append(row)
         report["results"] = rows
         if name.startswith(("joint-", "recall-")):
@@ -65,7 +65,7 @@ def test_complete_report_contract_allows_only_scoped_work(reports):
     ("joint-off", ["results", 0, "checks", "quarantined_not_recalled"], False),
     ("joint-off", ["results", 0, "visible"], [0, 1]),
     ("joint-off", ["results", 0, "direction"], "unknown"),
-    ("hosts", ["results", 0, "hermes_dirty"], True),
+    ("hosts", ["results", 0, "hermes_source_matches_head"], False),
     ("hosts", ["results", 0, "checks"], {}),
     ("presentation", ["code_dirty"], True),
     ("time", ["source_commit"], "b"*40),
