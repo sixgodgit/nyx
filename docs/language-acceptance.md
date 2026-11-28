@@ -15,7 +15,7 @@
 - 发布后 main 基线：`14c1e97264f0dd05a1e296eea810f0a659550027`。
 - 30 例联合语料先在 `1a06740` 冻结，SHA256：`e2e5ae2bf2e8aee4def66e2db6f1cd34445838c06e881e1bbae0dcffac675f77`。
 - 加强来源 ID 检查后的对照检出：`6ca5e86ea690dace28305f674e9b5d79659d85ce`；产品目录与 main 基线完全一致。
-- 候选及全部八份共同门禁报告：`d6f09e488178fb29c5ab8ab3eb4d68da31db56cb`，干净检出。对照与候选使用相同联合 runner/语料；后续提交只补记文档与结果。
+- 候选及全部八份共同门禁报告：`d6f09e488178fb29c5ab8ab3eb4d68da31db56cb`，干净检出。对照与候选使用相同联合 runner/语料；后续提交补记文档、结果及 CI 中的冻结报告校验，产品/评测/测试源码不变。
 - [冻结政策](../benchmarks/fixtures/language_acceptance_policy_v1.json)、[对照报告](../benchmarks/results/lang06/baseline/)、[候选报告](../benchmarks/results/lang06/candidate/)、[共同门禁](../benchmarks/results/lang06/candidate/gate.json)。这是实现者编写的合成回归，不是独立盲测。
 
 | 检查 | 无向量 | 固定本地模型 |
@@ -81,7 +81,7 @@ python benchmarks/language_acceptance_gate.py \
   --json /tmp/lang06-gate.json
 ```
 
-门禁要求八份报告来自同一干净提交、语料哈希和唯一 case 集合一致，真实固定模型可用，所有联合/宿主契约成立，分项不低于先前冻结基线。缺报告、假就绪、主体/删除负例、源码变更、错版本/语料都会失败。它验证证据结构与可复现条件，不能认证任意第三方提交的 JSON 是真实测量。
+门禁要求八份报告来自同一干净提交、语料哈希和唯一 case 集合一致，真实固定模型可用，所有联合/宿主契约成立，分项不低于先前冻结基线。缺报告、假就绪、主体/删除负例、源码变更、错版本/语料都会失败。Linux CI 自动校验这组冻结报告，并对当前源码运行无向量联合回归；CI 不重新推理本地模型。它验证证据结构与可复现条件，不能认证任意第三方提交的 JSON 是真实测量。
 
 完整回归还需运行 `pytest tests -q -p no:cacheprovider`。设置两个宿主源码变量可启用实际集成；官方 0.202.2 的既有冷索引测试需 `CONDUIT_EXPECT_CONTEXT_FALLBACK=1`，并不把冷索引的空返回当作事实可用。
 

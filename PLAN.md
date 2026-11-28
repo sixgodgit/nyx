@@ -235,4 +235,4 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - 真实 Hermes `1047b64` 与官方 Conduit 0.202.2 `8c15789` 的五组中英/混说检查 **5/5**：MemoryManager system/prefetch、两个实际 HTTP 路由及工具遗忘/恢复，均保留完整原话和限定条件。仅宿主配置/内置记忆读取使用临时夹具；保留真实 provider 发现、hooks、工具、存储与路由。发送/应用状态未知，未访问用户服务器、未测 Dashboard 登录、真机音频或模型利用率。
 - Python **3.12 / 3.13 全量各 1463 通过、2 跳过**，包含新增联合、报告故障注入、宿主源码检查和真实 Hermes/Conduit 集成。跳过项为 Linux 上的原生 Windows 共享语义及既有未抽出三元组场景；保留既有 Starlette/httpx 弃用提示。各轮不累加。
 - wheel/sdist 构建、严格 Twine 与独立环境离线安装通过；实际安装包验证条件/本人邮箱过滤、provider 召回、预算与逐字节删除恢复。包内 **136 个 Python/manifest 文件**与冻结产品源码完全一致，不含数据库/模型。[候选产物校验记录](benchmarks/results/lang06/candidate/package-validation.json)仅指私有验证产物，未上传或覆盖公开 7.26.0。
-- 分支审阅及 Linux 四版本/Windows 专项 CI 在本次 PR 独立记录。后续提交仅同步报告与文档；未自动合入 main、打标签或发布。下一项 **M2-01 有界工作记忆与任务状态**，API、ASR、订阅逐轮调度和真机效果继续按 M2 分项验收。
+- 分支审阅及 Linux 四版本/Windows 专项 CI 在本次 PR 独立记录；Linux CI 自动校验冻结报告并运行当前源码的无向量联合回归，不重新推理本地模型。后续提交仅同步报告、文档及此项 CI 校验；未自动合入 main、打标签或发布。下一项 **M2-01 有界工作记忆与任务状态**，API、ASR、订阅逐轮调度和真机效果继续按 M2 分项验收。
