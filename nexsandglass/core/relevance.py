@@ -116,15 +116,19 @@ def keep(query: str, objs: list) -> list:
     language_plan = plan(query)
     out = []
     for o in objs:
-        if getattr(o, "provenance", "") == "wthread":
-            out.append(o)
-            continue
         text = str(getattr(o, "content", "") or "")
         if text.startswith("(unverified") and ") " in text:      # 来源标注不算正文
             text = text.split(") ", 1)[1]
+        # Explicit concepts, qualifications and subjects must agree across
+        # every final-context route, including lexical overlap and beliefs.
+        # Unknown cues remain compatible; this is not entity resolution.
+        if not language_plan.compatible(text):
+            continue
+        if getattr(o, "provenance", "") == "wthread":
+            out.append(o)
+            continue
         if getattr(o, "vector_score", None) is not None:
-            if language_plan.compatible(text):
-                out.append(o)
+            out.append(o)
             continue
         if (terms and matches(terms, text)) or language_plan.matches(text):
             out.append(o)

@@ -234,8 +234,9 @@ known misses and bounded language regressions.
 - **Host-dependent behavior.** Generating context does not prove the agent received it, used it, followed an answer-language hint or made a good follow-up.
 - **Long-context limits.** Multi-hop, summarization and event-ordering remain documented weak spots. Déjà Vu familiarity can produce false positives as history grows.
 
-M1 foundations and LANG-00–05 are released. LANG-06 joint acceptance is still pending;
-continuous interaction, dynamic world state, experience and multi-device work remain staged plans.
+M1 foundations and LANG-00–05 are released. [Scoped LANG-06 acceptance](docs/language-acceptance.md)
+has passed on a separate, unreleased branch. M2 task memory comes next after integration;
+live speech, model utilization and later embodied-memory stages require their own validation.
 [Roadmap and evidence](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
 · [Detailed limitations](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#known-limitations).
 
