@@ -229,7 +229,7 @@ Nyx 另有个人场景、小模型 PersonaMem 实验、失败案例和有界语�
 - **实际表现取决于宿主。** 生成上下文不能证明 agent 收到、使用、遵循回答语言，或做出了恰当跟进。
 - **长上下文仍有弱项。** 多跳、总结和事件排序存在已记录的不足；历史增长也可能让 Déjà Vu 产生熟悉度误报。
 
-M1 基础与 LANG-00–05 已发布，LANG-06 共同验收仍待完成；连续交互、动态世界状态、经验闭环和多设备工作按阶段推进。
+M1 基础与 LANG-00–05 已发布；[LANG-06 限定范围共同验收](docs/language-acceptance.md)已在独立分支通过，尚未合入/发布。合入后进入 M2 工作记忆；真机语音、模型利用率与后续具身阶段分别验收。
 [路线与验收记录](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
 · [详细局限](https://github.com/sixgodgit/nyx/blob/main/docs/reference.zh-CN.md#known-limitations)。
 

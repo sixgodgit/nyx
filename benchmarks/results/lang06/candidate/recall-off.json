@@ -1,0 +1,619 @@
+{
+  "summary": {
+    "alias": {
+      "cases": 12,
+      "hits": 12,
+      "expected": 12,
+      "forbidden": 0,
+      "extra": 11
+    },
+    "negative": {
+      "cases": 4,
+      "hits": 0,
+      "expected": 0,
+      "forbidden": 0,
+      "extra": 2
+    },
+    "open": {
+      "cases": 8,
+      "hits": 0,
+      "expected": 8,
+      "forbidden": 0,
+      "extra": 15
+    },
+    "structure": {
+      "cases": 4,
+      "hits": 4,
+      "expected": 4,
+      "forbidden": 0,
+      "extra": 3
+    }
+  },
+  "results": [
+    {
+      "id": "peanut-zh-en",
+      "group": "peanut",
+      "split": "dev",
+      "kind": "alias",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        2,
+        7
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 2,
+      "write_seconds": 0.11935324499972921,
+      "recall_seconds": 0.021897118000197224,
+      "injected_characters": 71,
+      "status": "partial"
+    },
+    {
+      "id": "peanut-en-zh",
+      "group": "peanut",
+      "split": "dev",
+      "kind": "alias",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        1,
+        3
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 2,
+      "write_seconds": 0.06189339899992774,
+      "recall_seconds": 0.01386259999981121,
+      "injected_characters": 69,
+      "status": "partial"
+    },
+    {
+      "id": "tea-zh-en",
+      "group": "tea",
+      "split": "heldout",
+      "kind": "alias",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        1,
+        3
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 2,
+      "write_seconds": 0.058875794999948994,
+      "recall_seconds": 0.011456830000497575,
+      "injected_characters": 113,
+      "status": "partial"
+    },
+    {
+      "id": "tea-en-zh",
+      "group": "tea",
+      "split": "heldout",
+      "kind": "alias",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        2
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.0617745540002943,
+      "recall_seconds": 0.02451858699987497,
+      "injected_characters": 93,
+      "status": "partial"
+    },
+    {
+      "id": "lactose-zh-en",
+      "group": "lactose",
+      "split": "dev",
+      "kind": "alias",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.07205882300058875,
+      "recall_seconds": 0.008999331999802962,
+      "injected_characters": 11,
+      "status": "partial"
+    },
+    {
+      "id": "lactose-en-zh",
+      "group": "lactose",
+      "split": "dev",
+      "kind": "alias",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.09011488600026496,
+      "recall_seconds": 0.015664524999920104,
+      "injected_characters": 44,
+      "status": "partial"
+    },
+    {
+      "id": "shellfish-zh-en",
+      "group": "shellfish",
+      "split": "heldout",
+      "kind": "alias",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        1,
+        7
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 2,
+      "write_seconds": 0.08623174000058498,
+      "recall_seconds": 0.012841724000281829,
+      "injected_characters": 71,
+      "status": "partial"
+    },
+    {
+      "id": "shellfish-en-zh",
+      "group": "shellfish",
+      "split": "heldout",
+      "kind": "alias",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        3
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.06883331100016221,
+      "recall_seconds": 0.01270908700007567,
+      "injected_characters": 63,
+      "status": "partial"
+    },
+    {
+      "id": "vehicle-zh-en",
+      "group": "vehicle",
+      "split": "dev",
+      "kind": "alias",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        1
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.0705575370002407,
+      "recall_seconds": 0.038625797999884526,
+      "injected_characters": 20,
+      "status": "partial"
+    },
+    {
+      "id": "vehicle-en-zh",
+      "group": "vehicle",
+      "split": "dev",
+      "kind": "alias",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.0630957439998383,
+      "recall_seconds": 0.012693785000010394,
+      "injected_characters": 14,
+      "status": "partial"
+    },
+    {
+      "id": "residence-zh-en",
+      "group": "residence",
+      "split": "heldout",
+      "kind": "structure",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        2
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.08610136000061175,
+      "recall_seconds": 0.01225121199968271,
+      "injected_characters": 65,
+      "status": "partial"
+    },
+    {
+      "id": "residence-en-zh",
+      "group": "residence",
+      "split": "heldout",
+      "kind": "structure",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        2
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.08046379600000364,
+      "recall_seconds": 0.019145483000102104,
+      "injected_characters": 80,
+      "status": "partial"
+    },
+    {
+      "id": "allergy-zh-en",
+      "group": "allergy",
+      "split": "dev",
+      "kind": "structure",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0,
+        7
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.07908587299971259,
+      "recall_seconds": 0.010827396999957273,
+      "injected_characters": 48,
+      "status": "partial"
+    },
+    {
+      "id": "allergy-en-zh",
+      "group": "allergy",
+      "split": "dev",
+      "kind": "structure",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.09009613800026273,
+      "recall_seconds": 0.01870904400038853,
+      "injected_characters": 25,
+      "status": "partial"
+    },
+    {
+      "id": "coffee-zh-en",
+      "group": "coffee",
+      "split": "heldout",
+      "kind": "alias",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.06805834199985838,
+      "recall_seconds": 0.011719547999746283,
+      "injected_characters": 7,
+      "status": "partial"
+    },
+    {
+      "id": "coffee-en-zh",
+      "group": "coffee",
+      "split": "heldout",
+      "kind": "alias",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        0
+      ],
+      "hits": 1,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.07866865100004361,
+      "recall_seconds": 0.0129354520004199,
+      "injected_characters": 21,
+      "status": "partial"
+    },
+    {
+      "id": "key-zh-en",
+      "group": "key",
+      "split": "dev",
+      "kind": "open",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11
+      ],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 6,
+      "write_seconds": 0.07236181299958844,
+      "recall_seconds": 0.014415561000532762,
+      "injected_characters": 206,
+      "status": "partial"
+    },
+    {
+      "id": "key-en-zh",
+      "group": "key",
+      "split": "dev",
+      "kind": "open",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.05972573300005024,
+      "recall_seconds": 0.01093778399990697,
+      "injected_characters": 0,
+      "status": "partial"
+    },
+    {
+      "id": "pet-zh-en",
+      "group": "pet",
+      "split": "heldout",
+      "kind": "open",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11
+      ],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 6,
+      "write_seconds": 0.06551872300042305,
+      "recall_seconds": 0.024968813000668888,
+      "injected_characters": 204,
+      "status": "partial"
+    },
+    {
+      "id": "pet-en-zh",
+      "group": "pet",
+      "split": "heldout",
+      "kind": "open",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.0680660979996901,
+      "recall_seconds": 0.00924172000031831,
+      "injected_characters": 0,
+      "status": "partial"
+    },
+    {
+      "id": "injury-zh-en",
+      "group": "injury",
+      "split": "dev",
+      "kind": "open",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.07370976800029894,
+      "recall_seconds": 0.01206789700063382,
+      "injected_characters": 0,
+      "status": "partial"
+    },
+    {
+      "id": "injury-en-zh",
+      "group": "injury",
+      "split": "dev",
+      "kind": "open",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.054673992000061844,
+      "recall_seconds": 0.010164988000724406,
+      "injected_characters": 0,
+      "status": "partial"
+    },
+    {
+      "id": "gift-zh-en",
+      "group": "gift",
+      "split": "heldout",
+      "kind": "open",
+      "direction": "zh-en",
+      "expected": [
+        0
+      ],
+      "visible": [
+        1,
+        3
+      ],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 2,
+      "write_seconds": 0.05088230000001204,
+      "recall_seconds": 0.010129781000614457,
+      "injected_characters": 57,
+      "status": "partial"
+    },
+    {
+      "id": "gift-en-zh",
+      "group": "gift",
+      "split": "heldout",
+      "kind": "open",
+      "direction": "en-zh",
+      "expected": [
+        0
+      ],
+      "visible": [
+        2
+      ],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.05620132100011688,
+      "recall_seconds": 0.010132395000255201,
+      "injected_characters": 11,
+      "status": "partial"
+    },
+    {
+      "id": "no-match",
+      "group": "no-match",
+      "split": "heldout",
+      "kind": "negative",
+      "direction": "mixed",
+      "expected": [],
+      "visible": [],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.04517428500003007,
+      "recall_seconds": 0.008017322999876342,
+      "injected_characters": 0,
+      "status": "partial"
+    },
+    {
+      "id": "boundary",
+      "group": "boundary",
+      "split": "heldout",
+      "kind": "negative",
+      "direction": "mixed",
+      "expected": [],
+      "visible": [],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 0,
+      "write_seconds": 0.03890314000000217,
+      "recall_seconds": 0.013553013999626273,
+      "injected_characters": 0,
+      "status": "partial"
+    },
+    {
+      "id": "parent",
+      "group": "parent",
+      "split": "heldout",
+      "kind": "negative",
+      "direction": "mixed",
+      "expected": [],
+      "visible": [
+        4
+      ],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.03833977700014657,
+      "recall_seconds": 0.009518258999378304,
+      "injected_characters": 40,
+      "status": "partial"
+    },
+    {
+      "id": "modifier",
+      "group": "modifier",
+      "split": "heldout",
+      "kind": "negative",
+      "direction": "mixed",
+      "expected": [],
+      "visible": [
+        4
+      ],
+      "hits": 0,
+      "forbidden": 0,
+      "extra": 1,
+      "write_seconds": 0.03879030200005218,
+      "recall_seconds": 0.009120051000536478,
+      "injected_characters": 40,
+      "status": "partial"
+    }
+  ],
+  "schema_version": 1,
+  "corpus_sha256": "c036fe34f429755b302dae388416c87af3d2bf1e69b8f490e43b724275423a0f",
+  "backend": "off",
+  "model_revision": null,
+  "model_load_seconds": null,
+  "model_details": {
+    "ready": false,
+    "device": null,
+    "dimension": null,
+    "packages": {}
+  },
+  "external_inference_requests": 0,
+  "source_commit": "d6f09e488178fb29c5ab8ab3eb4d68da31db56cb",
+  "code_dirty": false,
+  "python": "3.12.14",
+  "limits": [
+    "synthetic regression, not blind or open-domain quality",
+    "original full evidence visibility, not answer-model utilization",
+    "API mode not evaluated by this runner"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "source_commit": "d6f09e488178fb29c5ab8ab3eb4d68da31db56cb",
+  "product_files_byte_exact": 136,
+  "no_database_or_model_files": true,
+  "strict_twine": "pass",
+  "installed_smoke": "pass",
+  "artifacts": {
+    "nyx_memory-7.26.0-py3-none-any.whl": "edb70d7fb1f8a18b49dee069cd00e42d0c568eee7be5ed549fee841fbd57ac5c",
+    "nyx_memory-7.26.0.tar.gz": "e4c6a299b97ef0f782118c317ba660399a75ecf8a076f634e3102cbb07086ed5"
+  },
+  "scope": "Private validation artifacts using existing version; never uploaded or used to replace public 7.26.0"
+}
