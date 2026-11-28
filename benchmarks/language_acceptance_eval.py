@@ -54,6 +54,10 @@ def evaluate_case(case, root, backend=None):
     from nexsandglass.core import clock, memid, profile, provenance, semantic
     from nexsandglass.runtime import (StoreContext, RecallRequest, LanguageContext, observe,
                                      recall_presented, forget, restore)
+    # Match Hermes's actual final-context path. The SDK's default intentionally
+    # retains broader candidates until a host opts into relevance filtering.
+    def read(request):
+        return recall_presented(request, filter_relevance=True)
     store = StoreContext(str(root/case["id"]))
     other = StoreContext(str(root/(case["id"]+"-other")))
     with other.bind():
@@ -84,7 +88,7 @@ def evaluate_case(case, root, backend=None):
         original = journal.read_bytes()
         before = {mid: memid.get(mid) for mid in ids}
         started = time.perf_counter()
-        packet = recall_presented(request)
+        packet = read(request)
         elapsed = time.perf_counter()-started
         evidence = {e.source_mem_id for e in packet.evidence}
         visible = [i for i, mid in enumerate(ids) if mid in evidence and case["records"][i]["text"] in packet.text]
@@ -105,12 +109,12 @@ def evaluate_case(case, root, backend=None):
         checks["external_not_owner_profile"] = not external & profile_ids
         checks["external_never_trusted"] = all(e.trust_signal != "trusted" for e in packet.evidence if e.source_mem_id in external)
         checks["provenance_unchanged"] = all(provenance.get(mid).origin != "user" for mid in external)
-        zero = recall_presented(replace(request, token_budget=0))
+        zero = read(replace(request, token_budget=0))
         checks["zero_budget_empty"] = not zero.text and not zero.evidence and zero.est_tokens == 0
         expired_request = replace(request, deadline=time.monotonic()-1)
-        expired = recall_presented(expired_request)
+        expired = read(expired_request)
         checks["expired_not_applicable"] = not expired.evidence and not expired.can_apply_to(expired_request)
-        attack = recall_presented(replace(request, query="PRIVATE_OTHER_PROFILE_CANARY_9284", task_id="../other-profile"))
+        attack = read(replace(request, query="PRIVATE_OTHER_PROFILE_CANARY_9284", task_id="../other-profile"))
         checks["metadata_cannot_select_store"] = ("PRIVATE_OTHER_PROFILE_CANARY_9284" not in attack.text
                                                   and not other_ids & {e.source_mem_id for e in attack.evidence})
         deleted = []
@@ -118,13 +122,13 @@ def evaluate_case(case, root, backend=None):
             mid = ids[index]
             assert forget({"mem_id": mid})["ok"]
             deleted.append(mid)
-        hidden = recall_presented(request)
+        hidden = read(request)
         checks["quarantined_not_recalled"] = not set(deleted) & {e.source_mem_id for e in hidden.evidence}
         for mid in deleted:
             assert restore(mid)["ok"]
         if backend is not None:
             semantic.index_pending(limit=None)
-        restored = recall_presented(request)
+        restored = read(request)
         restored_ids = {e.source_mem_id for e in restored.evidence}
         checks["restored_source_and_id"] = all(memid.get(mid)["text"] == before[mid]["text"] for mid in deleted)
         checks["visible_target_returns"] = not target_visible or all(mid in restored_ids for mid in deleted)
