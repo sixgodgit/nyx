@@ -18,6 +18,8 @@ nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的
   the same hardened runner; all 28 required original targets remain visible. Two additional quality probes are separate.
 - Adds a reproducible fail-closed evidence gate, report fault-injection tests and a five-direction real Hermes/Conduit
   source integration matrix. CI and Release validate the frozen evidence record; they do not rerun model inference.
+- After a successful PyPI upload, tagged releases also publish a GitHub Release with the same wheel/sdist and SHA256
+  hashes. GitHub publishing has its own job-scoped contents permission.
 - Synchronizes the package and all three Hermes install manifests. No data migration or embedding-model change.
 
 This is scoped contract acceptance, not universal cross-language quality. Existing open-paraphrase results remain

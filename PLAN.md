@@ -241,5 +241,5 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 **7.26.1 发布准备（2026-12-01）**
 
 - 用户已授权直接发布。LANG-06 已经 [PR #45](https://github.com/sixgodgit/nyx/pull/45) 合入 main `9982670eed912b058a222c348a00edf23addad5c`；分支最后提交 `365d767` 的[六项 CI #46190449863](https://github.com/sixgodgit/nyx/actions/runs/46190449863)全部通过，合并前已完成两个 Python 版本全量、真实模型/宿主与安装验证。历史报告继续绑定原冻结提交，不改写为新测量。
-- 发布分支 `codex/release-7.26.1` 只同步补丁版本、三份 manifest/依赖下界、当前说明，并为 Release 加入与 CI 相同的冻结报告门禁，不新增运行时功能。完成候选验证后推送新标签；PyPI 可下载后再将新依赖下界合入 main，避免安装指向未上架的包。
+- 发布分支 `codex/release-7.26.1` 同步补丁版本、三份 manifest/依赖下界、当前说明，并为 Release 加入与 CI 相同的冻结报告门禁，不新增运行时功能。补齐独立的 GitHub Release job：只在标签的 PyPI 上传成功后创建正式 Release，并上传同一份 wheel/sdist 与哈希；仅此 job 申请 contents:write，不改变 PyPI OIDC 权限。完成候选验证后推送新标签；PyPI 可下载后再将新依赖下界合入 main，避免安装指向未上架的包。
 - 此条为发布准备，不代表 GitHub/PyPI 已发布。最终公开状态、流水线、产物哈希及 main 同步结果在完成后另行记录；M2 实现、真机语音和模型利用率仍未完成。
