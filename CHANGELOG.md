@@ -5,6 +5,26 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.26.1 (2026-12-01) — Subject-safe final context and scoped LANG-06 acceptance
+
+- Final-context relevance filtering now checks known subject, concept and qualification conflicts before lexical,
+  semantic or derived-fact routes can admit a record. Family email addresses and differently qualified allergy facts
+  no longer pass merely because they share words with an owner query.
+- Recognizes supported possessive owner fields and the extractor's derived `user's daughter`/family subjects.
+  Explicit multi-person comparisons remain supported; unknown entities are not treated as resolved identities.
+- Completes scoped LANG-06 joint acceptance: a frozen 30-case corpus combines Chinese/English in four directions,
+  mixed-language text, source IDs, trust, budgets, deadlines, request revisions, profile isolation and byte-exact
+  forget/restore. Both no-vector and a real pinned offline local model pass 30/30 contracts, up from 17/30 under
+  the same hardened runner; all 28 required original targets remain visible. Two additional quality probes are separate.
+- Adds a reproducible fail-closed evidence gate, report fault-injection tests and a five-direction real Hermes/Conduit
+  source integration matrix. CI and Release validate the frozen evidence record; they do not rerun model inference.
+- Synchronizes the package and all three Hermes install manifests. No data migration or embedding-model change.
+
+This is scoped contract acceptance, not universal cross-language quality. Existing open-paraphrase results remain
+0/8 without vectors and 3/8 with the pinned local model. API semantic quality, live ASR, phone audio, per-turn voice
+scheduling and answer-model memory utilization remain separate future validation. M2-01 is the next development item.
+See [joint acceptance and reproduction](docs/language-acceptance.md) and [publication records](PLAN.md).
+
 ### v7.26.0 (2026-11-28) — Bilingual memory and Windows forgetting
 
 - Added explicit Chinese/English rule adapters, stable typed concept keys and bounded exact aliases. Original quotes,

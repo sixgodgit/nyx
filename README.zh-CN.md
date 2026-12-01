@@ -19,8 +19,8 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 它保留带来源的记录，按需找回有日期的证据，并追踪事实和偏好的变化。
 默认安装**零运行时依赖**，记录记忆不需要大模型或 API key。
 
-> **当前版本：[7.26.0](https://github.com/sixgodgit/nyx/releases/tag/v7.26.0)。**
-> 新增有界中英文适配、时间与更正规则、跨语言别名召回及可选回答语言框架；修复 Windows 遗忘与恢复。
+> **当前版本：[7.26.1](https://github.com/sixgodgit/nyx/releases/tag/v7.26.1)。**
+> 修复主体、限定条件与派生事实的误召回，完成 LANG-06 限定范围共同验收；包含 7.26 的中英文适配与 Windows 遗忘修复。
 > [查看完整更新](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)。
 
 <a id="quick-start"></a>
@@ -229,7 +229,7 @@ Nyx 另有个人场景、小模型 PersonaMem 实验、失败案例和有界语�
 - **实际表现取决于宿主。** 生成上下文不能证明 agent 收到、使用、遵循回答语言，或做出了恰当跟进。
 - **长上下文仍有弱项。** 多跳、总结和事件排序存在已记录的不足；历史增长也可能让 Déjà Vu 产生熟悉度误报。
 
-M1 基础与 LANG-00–05 已发布；[LANG-06 限定范围共同验收](docs/language-acceptance.md)已在独立分支通过，尚未合入/发布。合入后进入 M2 工作记忆；真机语音、模型利用率与后续具身阶段分别验收。
+M1 基础与 LANG-00–05 已在此前版本发布，7.26.1 包含本轮修复与 [LANG-06 限定范围共同验收](docs/language-acceptance.md)。下一步进入 M2 工作记忆；真机语音、模型利用率与后续具身阶段分别验收。
 [路线与验收记录](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
 · [详细局限](https://github.com/sixgodgit/nyx/blob/main/docs/reference.zh-CN.md#known-limitations)。
 

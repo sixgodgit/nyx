@@ -1,6 +1,6 @@
 **M2：连续交互实施方案**
 
-进度以 [PLAN.md](../../PLAN.md) 为准；当前仅规划。计划分支：`codex/m2-continuous-interaction`。执行前置：M1 与 LANG 共同验收。LANG-06 的文本/启动路径技术前置已在独立分支[限定范围通过](../language-acceptance.md)，待合入后从 M2-01 开始；这不等于真机语音与模型利用率验收。
+进度以 [PLAN.md](../../PLAN.md) 为准；当前仅规划。计划分支：`codex/m2-continuous-interaction`。执行前置：M1 与 LANG 共同验收。LANG-06 的文本/启动路径技术前置已[限定范围通过](../language-acceptance.md)并经 PR #45 合入 main，下一开发项为 M2-01；这不等于真机语音与模型利用率验收。
 
 目标：让相关记忆在宿主支持的时机自动进入当前任务/对话，并验证它实际被应用。
 

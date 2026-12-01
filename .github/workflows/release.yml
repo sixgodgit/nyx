@@ -48,6 +48,12 @@ jobs:
           # 测试只写临时目录；任何一项写进真实数据目录都会在这里暴露
           NEXSANDBASE_HOME: ${{ runner.temp }}/nyx-home
         run: python -m pytest tests -q -p no:cacheprovider
+      - name: Verify frozen LANG-06 evidence record (no model inference)
+        run: >-
+          python benchmarks/language_acceptance_gate.py
+          --reports benchmarks/results/lang06/candidate
+          --source-commit d6f09e488178fb29c5ab8ab3eb4d68da31db56cb
+          --json "${{ runner.temp }}/lang06-gate.json"
 
   build:
     name: Build and verify

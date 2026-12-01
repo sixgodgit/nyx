@@ -1,6 +1,6 @@
 **LANG：语言解耦实施方案**
 
-进度以 [PLAN.md](../../PLAN.md) 为准。语言分支从 M1 验证基线 `d78016d` 创建，LANG-00 至 LANG-05 已经 PR #41 合入 main，并纳入 7.26.0 发布范围。LANG-00/02 首批交付见[语言适配层与基线结果](../language-adapters.md)，LANG-03 见[时间与更正政策](../language-time.md)，LANG-04 见[跨语言召回融合](../language-recall.md)，LANG-05 见[呈现分离](../language-presentation.md)；LANG-06 已在独立分支通过无向量/固定本地模型和真实宿主文本/启动路径的限定范围共同验收，见[验收说明](../language-acceptance.md)；尚未合入/发布，API、ASR、真机和模型利用率另行验收。外部发布状态以 PLAN.md 与 GitHub/PyPI 为准。
+进度以 [PLAN.md](../../PLAN.md) 为准。语言分支从 M1 验证基线 `d78016d` 创建，LANG-00 至 LANG-05 已经 PR #41 合入 main，并纳入 7.26.0 发布范围。LANG-00/02 首批交付见[语言适配层与基线结果](../language-adapters.md)，LANG-03 见[时间与更正政策](../language-time.md)，LANG-04 见[跨语言召回融合](../language-recall.md)，LANG-05 见[呈现分离](../language-presentation.md)；LANG-06 已经 PR #45 合入 main，并通过无向量/固定本地模型和真实宿主文本/启动路径的限定范围共同验收，见[验收说明](../language-acceptance.md)；7.26.1 正在准备发布，API、ASR、真机和模型利用率另行验收。外部发布状态以 PLAN.md 与 GitHub/PyPI 为准。
 
 目标：保持存储、证据、身份、生命周期和协议语义稳定，用语言适配层承接不同表达。第一轮覆盖中英文与混说；不承诺所有语言的理解质量完全一致。
 
