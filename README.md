@@ -19,9 +19,9 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.26.0](https://github.com/sixgodgit/nyx/releases/tag/v7.26.0).**
-> Bounded Chinese/English adapters, time and correction rules, cross-language alias recall, optional
-> response-language framing, and reliable Windows forgetting. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
+> **Current release: [7.26.1](https://github.com/sixgodgit/nyx/releases/tag/v7.26.1).**
+> Stricter subject and qualification filtering, including derived facts, plus scoped LANG-06 joint
+> acceptance. Includes the 7.26 bilingual adapters and Windows forgetting fixes. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
 
 <a id="quick-start"></a>
 
@@ -234,9 +234,9 @@ known misses and bounded language regressions.
 - **Host-dependent behavior.** Generating context does not prove the agent received it, used it, followed an answer-language hint or made a good follow-up.
 - **Long-context limits.** Multi-hop, summarization and event-ordering remain documented weak spots. Déjà Vu familiarity can produce false positives as history grows.
 
-M1 foundations and LANG-00–05 are released. [Scoped LANG-06 acceptance](docs/language-acceptance.md)
-has passed on a separate, unreleased branch. M2 task memory comes next after integration;
-live speech, model utilization and later embodied-memory stages require their own validation.
+M1 foundations and LANG-00–05 were released in earlier versions. 7.26.1 includes the fixes and
+[scoped LANG-06 acceptance](docs/language-acceptance.md). M2 task memory comes next; live speech,
+model utilization and later embodied-memory stages require their own validation.
 [Roadmap and evidence](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
 · [Detailed limitations](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#known-limitations).
 
