@@ -1,0 +1,18 @@
+{
+  "version": "7.26.1",
+  "source_tag_commit": "0e44aa52dfe8ffd2fc5f9bbebe36637126a3b21c",
+  "github_release_url": "https://github.com/sixgodgit/nyx/releases/tag/v7.26.1",
+  "published_at": "2026-12-01T22:48:48Z",
+  "github_assets_and_pypi_byte_exact": true,
+  "python_manifest_files_match_tag": 136,
+  "artifacts_sha256": {
+    "nyx_memory-7.26.1-py3-none-any.whl": "41b1127d1eef01f6ffc4757770399d38b08e365956314ac7af6c541f7a0fa159",
+    "nyx_memory-7.26.1.tar.gz": "956d7fbda25ed825a3d7207aadb2237ec0b63ebe7e3831f774c0950f3704a00a"
+  },
+  "ci_artifacts_match_public": true,
+  "clean_pypi_install_version": "7.26.1",
+  "installed_files_match_tag": 136,
+  "installed_provider_smoke": "pass",
+  "release_workflow_run": 46763104002,
+  "release_candidate_ci_run": 46762365952
+}

@@ -7,7 +7,7 @@
 **当前优先顺序**
 
 1. M1 已发布 v7.25.0；继续保留现有接口和用户数据。
-2. 7.26.0 已正式发布到 GitHub 与 PyPI，包含 LANG-00 至 LANG-05 和 issue #39 的 Windows 修复。LANG-06 已经 PR #45 合入 main，正在准备 7.26.1；下一开发项为 M2-01。
+2. 7.26.1 已正式发布到 GitHub 与 PyPI，包含 LANG-06 修复与限定范围共同验收；LANG-00 至 LANG-05 与 Windows 修复已随此前 7.26.0 发布。下一开发项为 M2-01。
 3. M1 与 LANG 均验收后，推进 M2 连续交互。
 4. 随后依次推进 M3 动态世界、M4 经验闭环、M5 多设备与生态。
 
@@ -18,7 +18,7 @@
 | 工作流 | 当前进度 | 下一项 | 进入条件 | 方案 |
 | --- | --- | --- | --- | --- |
 | M1 内核收敛 | M1-01 至 M1-06 已验收并发布 v7.25.0 | M2-01；实际语音部署另待连通验证 | 保留现有数据与接口，逐路径验收 | [M1 方案](docs/plans/m1-core.md) |
-| LANG 语言解耦 | LANG-00 至 LANG-05 已发布；LANG-06 限定范围验收通过并合入 main，待 7.26.1 发布 | M2-01 | [共同门禁与未测边界](docs/language-acceptance.md) | [语言方案](docs/plans/language-decoupling.md) |
+| LANG 语言解耦 | LANG-00 至 LANG-05 已发布；LANG-06 限定范围验收通过并合入 main，已随 7.26.1 发布 | M2-01 | [共同门禁与未测边界](docs/language-acceptance.md) | [语言方案](docs/plans/language-decoupling.md) |
 | M2 连续交互 | 跨厂商语音调查完成；新增自动调度未开发；已有开场事实能力已进入 notifier 0.185.0 | 工作记忆与客户端能力边界 | M1 + LANG 技术前置限定范围通过；真机验收另行执行 | [M2 方案](docs/plans/m2-continuous-interaction.md)、[语音接入调查](docs/plans/m2-voice-memory.md) |
 | M3 动态世界 | 已规划，未开发 | 固定一个动态找物任务 | M1 + LANG + M2 任务上下文稳定 | [M3 方案](docs/plans/m3-world-state.md) |
 | M4 经验闭环 | 已规划，未开发 | 任务经历、动作与结果契约 | M3 可记录可信状态变化 | [M4 方案](docs/plans/m4-experience.md) |
@@ -47,7 +47,7 @@
 | LANG-03 | 中英文时间、否定、取消及跨语言更正 | 本地与四版本 CI 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [时间与更正政策](docs/language-time.md)；原时间框架回放、明确歧义、否定输出、唯一事件关联与导入/删除恢复 |
 | LANG-04 | 词法与可选跨语言语义召回的融合 | 本地及四版本 CI 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [召回政策与实测](docs/language-recall.md)；有界精确别名、类型冲突约束、真实本地模型及未测 API 分开记录 |
 | LANG-05 | 原文、结构化事实与呈现语言分离 | 本地及四版本 CI 验收完成并经 PR #41 合入 main；已随 7.26.0 发布 | [呈现分离与限制](docs/language-presentation.md)；默认兼容、引用绑定、共享预算、来源/事实字段不改、配置独立 |
-| LANG-06 | 中英四向、混说及宿主最终上下文验收 | 限定范围通过，已合入 main，待 7.26.1 发布 | [30 例联合、真实模型与五组宿主门禁](docs/language-acceptance.md)；不含 API/ASR/真机/模型利用率 |
+| LANG-06 | 中英四向、混说及宿主最终上下文验收 | 限定范围通过并合入 main；已随 7.26.1 发布 | [30 例联合、真实模型与五组宿主门禁](docs/language-acceptance.md)；不含 API/ASR/真机/模型利用率 |
 
 **M2–M5 子任务**
 
@@ -243,3 +243,14 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - 用户已授权直接发布。LANG-06 已经 [PR #45](https://github.com/sixgodgit/nyx/pull/45) 合入 main `9982670eed912b058a222c348a00edf23addad5c`；分支最后提交 `365d767` 的[六项 CI #46190449863](https://github.com/sixgodgit/nyx/actions/runs/46190449863)全部通过，合并前已完成两个 Python 版本全量、真实模型/宿主与安装验证。历史报告继续绑定原冻结提交，不改写为新测量。
 - 发布分支 `codex/release-7.26.1` 同步补丁版本、三份 manifest/依赖下界、当前说明，并为 Release 加入与 CI 相同的冻结报告门禁，不新增运行时功能。补齐独立的 GitHub Release job：只在标签的 PyPI 上传成功后创建正式 Release，并上传同一份 wheel/sdist 与哈希；仅此 job 申请 contents:write，不改变 PyPI OIDC 权限。完成候选验证后推送新标签；PyPI 可下载后再将新依赖下界合入 main，避免安装指向未上架的包。
 - 此条为发布准备，不代表 GitHub/PyPI 已发布。最终公开状态、流水线、产物哈希及 main 同步结果在完成后另行记录；M2 实现、真机语音和模型利用率仍未完成。
+
+
+**7.26.1 正式发布记录（2026-12-01）**
+
+- [GitHub Release v7.26.1](https://github.com/sixgodgit/nyx/releases/tag/v7.26.1) 与 [PyPI 7.26.1](https://pypi.org/project/nyx-memory/7.26.1/) 均已公开，非草稿、非预发布、未撤回。GitHub 两个二进制附件均可直接下载；这是新版本，未覆盖公开 7.26.0。
+- 标签固定在 `0e44aa52dfe8ffd2fc5f9bbebe36637126a3b21c`，与[发布候选六项 CI #46762365952](https://github.com/sixgodgit/nyx/actions/runs/46762365952)同一提交，包含四版本 Linux 与原生 Windows 3.10/3.14 专项及重复并发压力。
+- [正式 Release 流水线 #46763104002](https://github.com/sixgodgit/nyx/actions/runs/46763104002) 的四版本测试、构建/干净 wheel 检查、OIDC PyPI 上传及新增 GitHub Release job 均成功，共七项。GitHub Release 在 PyPI 成功后自动创建，附件复用同一个 dist artifact；冻结 LANG-06 报告门禁也通过，没有在 CI 伪造或重新声称模型推理。
+- 发布候选本地 Python 3.12 / 3.13 全量各 **1463 通过、2 跳过**，均启用真实 Hermes/Conduit 源码集成；严格 Twine、零运行时依赖环境安装与实际 provider 过滤/召回/遗忘恢复通过。3.12 宿主测试环境补齐 `python-dotenv==1.2.4`、`PyYAML==6.0.3` 后重新完成全量；这两项是宿主测试依赖，不加入 Nyx 默认依赖。各轮结果不累加。
+- 从公网 PyPI 在全新环境安装 7.26.1，验证原文/条件、本人/家人邮箱过滤、provider 召回、预算与逐字节删除恢复。包内 **136 个 Python/manifest 文件**在标签、CI wheel、公网 wheel 与实际安装之间一致，未混入数据库/模型文件；两个 Hermes memory entry points 与两个配套插件均可发现。
+- CI artifact、GitHub 附件与 PyPI 二进制 SHA256 全部一致：wheel `41b1127d1eef01f6ffc4757770399d38b08e365956314ac7af6c541f7a0fa159`；sdist `956d7fbda25ed825a3d7207aadb2237ec0b63ebe7e3831f774c0950f3704a00a`。完整[公开产物校验记录](docs/releases/7.26.1-validation.json)保留来源标签、公开时间与已测边界。
+- 确认新版可下载后同步 main 的三份 manifest/依赖下界与当前进度；发布后的记录提交只更改文档，运行时和清单与正式标签一致。M2-01 尚未开发，真机音频、ASR、逐轮语音调度及模型利用率仍待后续阶段；未连接或部署用户服务器。
