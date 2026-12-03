@@ -45,11 +45,13 @@ class HostTrace:
 
 
 def render_host_context(request: RecallRequest, sections, *, reserved_tokens: int = 0,
-                        max_chars: int | None = None, reason_codes=(),
+                        max_chars: int | None = None, max_utf8_bytes: int | None = None, reason_codes=(),
                         deadline_exceeded: bool = False, presentation=None) -> tuple[ContextPacket, HostTrace]:
-    """Use the common token budget, optionally also enforcing a voice char cap."""
+    """Admit complete items under token and optional text/transport budgets."""
     if max_chars is not None and (type(max_chars) is not int or max_chars < 0):
         raise ValueError("max_chars must be a nonnegative integer")
+    if max_utf8_bytes is not None and (type(max_utf8_bytes) is not int or max_utf8_bytes < 0):
+        raise ValueError("max_utf8_bytes must be a nonnegative integer")
     if presentation is not None:
         if not isinstance(presentation, PresentationOptions):
             raise TypeError("presentation must be PresentationOptions")
@@ -59,17 +61,20 @@ def render_host_context(request: RecallRequest, sections, *, reserved_tokens: in
     def bounded_estimate(text):
         if max_chars is not None and len(text) > max_chars:
             return request.token_budget + 1
+        if max_utf8_bytes is not None and len(text.encode("utf-8")) > max_utf8_bytes:
+            return request.token_budget + 1
         return estimate_tokens(text)
 
+    bounded = max_chars is not None or max_utf8_bytes is not None
     expired = deadline_exceeded or (request.deadline is not None and time.monotonic() >= request.deadline)
     audit, presentation_codes = None, ()
     if presentation is None:
         result = compose_context(sections, 0 if expired else request.token_budget,
-                                 counter=bounded_estimate if max_chars is not None else None, separator="\n\n")
+                                 counter=bounded_estimate if bounded else None, separator="\n\n")
     else:
         result, audit, presentation_codes = compose_presented(
             sections, 0 if expired else request.token_budget, presentation,
-            counter=bounded_estimate if max_chars is not None else None)
+            counter=bounded_estimate if bounded else None)
     expired = expired or (request.deadline is not None and time.monotonic() >= request.deadline)
     if expired and audit is not None:
         audit = replace(audit, translations_used=0,
@@ -190,11 +195,16 @@ def retrieval_sections(objects, references, *, dates=None, heading="", limit=Non
 
 
 def recall_host_context(request: RecallRequest, *, limit=None, heading="", include_dates=False,
-                        filter_relevance=False, prefix="- ", presentation=None):
+                        filter_relevance=False, prefix="- ", presentation=None, max_utf8_bytes=None,
+                        _canonical_only=False):
     """One candidate/gate/render path; internal debug context is never exported."""
+    if max_utf8_bytes is not None and (type(max_utf8_bytes) is not int or max_utf8_bytes < 0):
+        raise ValueError("max_utf8_bytes must be a nonnegative integer")
+    if type(_canonical_only) is not bool:
+        raise TypeError("_canonical_only must be boolean")
     from .orchestrator import get_orchestrator, _context_packet
-    if request.token_budget == 0 or limit == 0:
-        packet, trace = render_host_context(request, (), presentation=presentation)
+    if request.token_budget == 0 or limit == 0 or max_utf8_bytes == 0:
+        packet, trace = render_host_context(request, (), presentation=presentation, max_utf8_bytes=max_utf8_bytes)
         return packet, trace, None
     mc = get_orchestrator().recall_planner.recall(
         request.query, request.token_budget, context=request.context,
@@ -209,7 +219,9 @@ def recall_host_context(request: RecallRequest, *, limit=None, heading="", inclu
         ref = by_id.get(obj.memory_id)
         if not ref or obj.memory_id in seen_ids:
             continue
-        if ref.source_mem_id and obj.provenance in ("search_router", "shadow", "sandglass"):
+        if _canonical_only and not ref.source_mem_id:
+            continue
+        if ref.source_mem_id and (_canonical_only or obj.provenance in ("search_router", "shadow", "sandglass")):
             row = memid.get(ref.source_mem_id)
             if row is None:
                 continue
@@ -218,11 +230,27 @@ def recall_host_context(request: RecallRequest, *, limit=None, heading="", inclu
                 continue
             obj = copy(original)
             obj.content = (prov.label() if prov else "(unverified · source: unknown) ") + row["text"]
+            if _canonical_only:
+                # The voice-sized unit is the original record, not a shorter
+                # derived assertion that might omit its qualifications. Rebind
+                # identity/trust to that record before rebuilding its evidence.
+                obj.memory_id = ref.source_mem_id
+                obj.source_id = str(row["line_start"])
+                obj.provenance = "sandglass"
+                obj.origin = prov.origin if prov else "unknown"
+                obj.trust_signal = prov.signal if prov else "unknown"
+                obj.type = "episodic"
+                obj.structured = None
+                obj.relations = []
+                obj.valid_from = obj.valid_until = ""
+                if obj.memory_id in seen_ids:
+                    continue
         if obj.content and obj.content.strip():
             objects.append(obj)
             seen_ids.add(obj.memory_id)
     # Keep source objects untouched while exposing the exact hydrated data to
-    # the adapter. Derived temporal beliefs are not replaced by raw history.
+    # the adapter. Default adapters keep derived temporal beliefs; the explicit
+    # voice capability instead requires each admitted original record whole.
     mc = copy(mc)
     mc.objects = objects
     mc.strings = [obj.content for obj in objects]
@@ -243,5 +271,6 @@ def recall_host_context(request: RecallRequest, *, limit=None, heading="", inclu
                 dates[i] = str(row.get("ts", ""))[:10]
     sections = retrieval_sections(objects, refs, dates=dates, heading=heading, limit=limit, prefix=prefix)
     packet, trace = render_host_context(request, sections, reason_codes=mc.packet.reason_codes,
-                                        deadline_exceeded=mc.packet.deadline_exceeded, presentation=presentation)
+                                        deadline_exceeded=mc.packet.deadline_exceeded, presentation=presentation,
+                                        max_utf8_bytes=max_utf8_bytes)
     return packet, trace, mc
