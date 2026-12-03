@@ -263,3 +263,5 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - Python 3.13 全量 **1502 通过、2 跳过**，启用真实 Hermes 与配套 notifier 源码。跳过项为原生 Windows 文件共享语义和既有未抽出三元组场景；保留 Starlette/httpx 弃用提示。新增有界专项 **38 项**与真实 HTTP 集成 **1 项**包含在本轮全量内，专项 39 通过是重叠运行，不累加。另完成 Python 编译与 `git diff --check`。
 - 真实宿主基线：Hermes `1047b6411692fccadc49dece77a1f24a87639f87`；配套 notifier `e475743a5d9361ae844726d7329153b4779d8780`。通过可选 `tests/integration/voice_budget_check.py` 的实际 provider 发现、HTTP 路由与存储检查；配置/内置文件读取为临时夹具，未替换后端。450 字节/750 毫秒请求保留完整中文条件，1 字节整项省略；实际锁竞争短期限不返回迟到事实且后续可恢复，外部/污染来源、环境其他档案 canary、旧请求和遗忘/恢复均通过。
 - 此记录只证明 Nyx 分支内核和本地 HTTP 链路。客户端审阅、原生 CI、真机、Dashboard 登录、网络传输、ASR 和模型利用率分别验收；发送/应用 trace 保持未知。未完成完整 M2-01 工作记忆或跨厂商统一调度，未升级公开包版本，未部署用户服务器。分支推送、PR 和后续发布状态由交付步骤独立记录。
+
+- 审阅交付：内核已推送并创建 [Nyx 草稿 PR #47](https://github.com/sixgodgit/nyx/pull/47)，配套接口为 [notifier 上游草稿 PR #1300](https://github.com/kaishi00/hermes-conduit-notifier/pull/1300)。二者尚未合并或部署；客户端代码已保留在独立审阅资料分支 `review/conduit-gpt-live-auto-memory`，其上游 PR 与 Xcode CI 因缺少可写 Conduit fork 而待办。GitHub Python/Windows CI 的结果另以各 PR 当前检查为准；没有发布新版本。
