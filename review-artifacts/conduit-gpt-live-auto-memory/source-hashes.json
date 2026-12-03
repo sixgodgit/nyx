@@ -1,0 +1,5 @@
+{
+  "Sources/Conduit/GPTLiveMemoryCoordinator.swift": "20b2187975fafd0fa79d72b928732d2b1e1becfec1fd78bdf10c7a9fa587957d",
+  "Sources/Conduit/GPTLiveProtocol.swift": "3f231bf083059a2cab57c32a136f1838805794965ed0b2165a6ed9e747605f5b",
+  "Tests/ConduitTests/GPTLiveMemoryCoordinatorTests.swift": "a818919be0be0a02b3be8f8412e61f4e728a7eea7eb17328b62ebb8a5bdb5f40"
+}

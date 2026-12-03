@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "private_validation_only": true,
+  "installed_version": "7.26.1",
+  "source": "/workspace/analysis/nyx-voice-budget-wheel-env/lib/python3.12/site-packages/nexsandglass/core/memory_provider.py",
+  "complete_original_utf8_cap": true,
+  "tiny_cap_omits_whole_record": true,
+  "canonical_trace_unknown_send_apply": true,
+  "journal_byte_exact": true,
+  "forget_restore_same_id": true,
+  "offline_install_no_dependencies": true
+}

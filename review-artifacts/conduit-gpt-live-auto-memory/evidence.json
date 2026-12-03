@@ -1,0 +1,175 @@
+{
+  "head": "19f2380d496cdd748b2f70f1d8f2a3e44d22ea3b",
+  "validated_at_utc": "2026-12-03T22:29:52.624759+00:00",
+  "repo_clean_after_checks": true,
+  "checks": [
+    {
+      "command": "python3 scripts/check-feature-map.py --repo-root .",
+      "exit_code": 0,
+      "entries": 250,
+      "paths": 6289,
+      "sibling_paths_checked_against": "upstream notifier and desktop main (no local overrides)"
+    },
+    {
+      "command": "python3 scripts/check-l10n-coverage.py --repo-root .",
+      "exit_code": 0,
+      "call_sites": 10339,
+      "shipped_languages": 13
+    },
+    {
+      "command": "python3 scripts/plan-tests.py validate --repo-root . --baseline scripts/test-timings.json",
+      "exit_code": 0,
+      "unit_test_classes": 245,
+      "ui_test_classes": 9,
+      "warnings": 0,
+      "timed_baseline_classes": 228
+    },
+    {
+      "command": "CONDUIT_CI_SKIP_BASH_WRAPPER_TESTS=1 python3 -m unittest discover -s scripts/tests -p 'test_*.py'",
+      "exit_code": 0,
+      "tests_run": 748,
+      "skipped": 1,
+      "duration_seconds": 150.287
+    },
+    {
+      "command": "/workspace/tools/swift-validation/toolchain/usr/bin/swiftc -frontend -parse Conduit/Services/AppState.swift Conduit/Services/AppState+GPTLive.swift Conduit/Voice/GeminiLive/GeminiLiveTokenClient.swift Conduit/Voice/GPTLive/GPTLiveConversationController.swift Conduit/Voice/GPTLive/GPTLiveMemoryCoordinator.swift ConduitTests/GPTLiveAutomaticMemoryIntegrationTests.swift ConduitTests/GPTLiveMemoryCoordinatorTests.swift",
+      "exit_code": 0,
+      "scope": "syntax only, not Apple SDK typecheck or app build"
+    },
+    {
+      "command": "SWIFTPM_MODULECACHE_OVERRIDE=/workspace/analysis/gpt-memory-swift-validation/module-cache CLANG_MODULE_CACHE_PATH=/workspace/analysis/gpt-memory-swift-validation/clang-cache SWIFT_MODULECACHE_PATH=/workspace/analysis/gpt-memory-swift-validation/module-cache /workspace/tools/swift-validation/toolchain/usr/bin/swift test --package-path /workspace/analysis/gpt-memory-swift-validation --cache-path /workspace/analysis/gpt-memory-swift-validation/swiftpm-cache --config-path /workspace/analysis/gpt-memory-swift-validation/swiftpm-config --security-path /workspace/analysis/gpt-memory-swift-validation/swiftpm-security",
+      "exit_code": 0,
+      "tests_run": 24,
+      "failures": 0,
+      "test_duration_seconds": 0.074,
+      "toolchain": "Swift 6.4.3 RELEASE, x86_64-unknown-linux-gnu, Swift 6 language mode",
+      "scope": "unmodified current coordinator, actual GPTLiveProtocol, and coordinator XCTest sources copied into isolated Foundation-only SwiftPM target",
+      "log": "/workspace/analysis/gpt-memory-swift-validation/swift-test-final.log"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    },
+    {
+      "command": "bash scripts/tests/test_simulator_destination.sh",
+      "exit_code": 0,
+      "passed": 50,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Runs the exact bash fixture suite skipped by CONDUIT_CI_SKIP_BASH_WRAPPER_TESTS=1 in discovery; fixture simctl/xcrun responses, no simulator or Xcode used."
+    }
+  ],
+  "source_hashes": {
+    "Sources/Conduit/GPTLiveMemoryCoordinator.swift": "20b2187975fafd0fa79d72b928732d2b1e1becfec1fd78bdf10c7a9fa587957d",
+    "Sources/Conduit/GPTLiveProtocol.swift": "3f231bf083059a2cab57c32a136f1838805794965ed0b2165a6ed9e747605f5b",
+    "Tests/ConduitTests/GPTLiveMemoryCoordinatorTests.swift": "a818919be0be0a02b3be8f8412e61f4e728a7eea7eb17328b62ebb8a5bdb5f40"
+  },
+  "limitations": [
+    "Native Apple app build/typecheck and 11 integration XCTest methods not executed: Linux has no Xcode/Apple SDK.",
+    "No physical iPhone/iPad/CarPlay/Watch testing or vendor model-utilization measurement.",
+    "This validation and packaging step changed no Conduit feature code and created no commits or pushes; the existing review commits and merged head are recorded above."
+  ],
+  "skipped_discovery_test": {
+    "test": "SimulatorDestinationScriptTests.test_destination_lookup",
+    "reason": "Explicit environment setting CONDUIT_CI_SKIP_BASH_WRAPPER_TESTS=1 routes bash meta-suites to their dedicated self-test job; this was not a platform failure.",
+    "separate_completion": "bash scripts/tests/test_simulator_destination.sh: 50 passed, 0 failed, 0 skipped"
+  },
+  "delivery_created_at_utc": "2026-12-03T22:32:36.456271+00:00",
+  "upstream": {
+    "repository": "https://github.com/kaishi00/hermes-conduit",
+    "reference": "origin/main",
+    "sha": "39693f618ee4c98cfcb62991c144e78d4cb523da"
+  },
+  "review_branch": "codex/gpt-live-auto-memory",
+  "review_head": "19f2380d496cdd748b2f70f1d8f2a3e44d22ea3b",
+  "review_tree": "0e19a7daafc718730194f366f4bc421d1fcfc59b",
+  "review_commits_not_in_upstream": [
+    "19f2380d496cdd748b2f70f1d8f2a3e44d22ea3b Merge remote-tracking branch 'origin/main' into codex/gpt-live-auto-memory",
+    "6a68e8fffdf89e2e270a43ca53e7f86503db9b18 Document automatic memory siblings, limits and pending Apple validation",
+    "5a822aaa3c6ef7b821ed77fe735f498f1f7f5e2a Add opt-in transcript-driven GPT-Live memory with scoped single-frame delivery"
+  ],
+  "diff_summary": "Conduit/Services/AppState+GPTLive.swift            |   1 +\n Conduit/Services/AppState.swift                    | 115 ++++-\n .../GPTLive/GPTLiveConversationController.swift    |  65 +++\n .../Voice/GPTLive/GPTLiveMemoryCoordinator.swift   | 313 +++++++++++++\n .../Voice/GeminiLive/GeminiLiveTokenClient.swift   |  34 ++\n .../GPTLiveAutomaticMemoryIntegrationTests.swift   | 358 +++++++++++++++\n ConduitTests/GPTLiveMemoryCoordinatorTests.swift   | 484 +++++++++++++++++++++\n README.md                                          |   1 +\n docs/FEATURE_MAP.md                                |  23 +-\n docs/VOICE_SETTINGS.md                             |  36 ++\n 10 files changed, 1409 insertions(+), 21 deletions(-)",
+  "review_diff_files": [
+    "Conduit/Services/AppState+GPTLive.swift",
+    "Conduit/Services/AppState.swift",
+    "Conduit/Voice/GPTLive/GPTLiveConversationController.swift",
+    "Conduit/Voice/GPTLive/GPTLiveMemoryCoordinator.swift",
+    "Conduit/Voice/GeminiLive/GeminiLiveTokenClient.swift",
+    "ConduitTests/GPTLiveAutomaticMemoryIntegrationTests.swift",
+    "ConduitTests/GPTLiveMemoryCoordinatorTests.swift",
+    "README.md",
+    "docs/FEATURE_MAP.md",
+    "docs/VOICE_SETTINGS.md"
+  ],
+  "packaging": {
+    "patch_command": "git diff --binary origin/main...HEAD > conduit.patch",
+    "bundle_command": "git bundle create conduit.bundle codex/gpt-live-auto-memory ^origin/main",
+    "bundle_heads": [
+      "19f2380d496cdd748b2f70f1d8f2a3e44d22ea3b refs/heads/codex/gpt-live-auto-memory"
+    ],
+    "patch_check_command": "git apply --check conduit.patch (temporary repository at exact upstream SHA)",
+    "patch_check_exit_code": 0,
+    "patch_applied_command": "git apply --index conduit.patch; git write-tree",
+    "applied_tree": "0e19a7daafc718730194f366f4bc421d1fcfc59b",
+    "applied_tree_matches_review_head": true,
+    "bundle_verify_command": "git bundle verify conduit.bundle (temporary repository containing upstream history)",
+    "bundle_verify_exit_code": 0,
+    "bundle_verify_output": "The bundle contains this ref:\n19f2380d496cdd748b2f70f1d8f2a3e44d22ea3b refs/heads/codex/gpt-live-auto-memory\nThe bundle requires these 2 refs:\n721e30f5e3578fa58c144a3e02e5a32f2988afdf \n39693f618ee4c98cfcb62991c144e78d4cb523da \nThe bundle uses this hash algorithm: sha1\n/workspace/analysis/conduit-gpt-live-delivery/conduit.bundle is okay",
+    "bundle_fetched_head": "19f2380d496cdd748b2f70f1d8f2a3e44d22ea3b",
+    "bundle_fetch_matches_review_head": true,
+    "bundle_prerequisites": [
+      "721e30f5e3578fa58c144a3e02e5a32f2988afdf",
+      "39693f618ee4c98cfcb62991c144e78d4cb523da"
+    ],
+    "strictly_incremental": true
+  },
+  "native_ci_gap": "Fork creation API returned HTTP 403; sixgodgit/hermes-conduit GET returned HTTP 404 and upstream push permission is false. No writable client fork is available; client push to a fork has not been attempted. No upstream draft PR or hosted Apple CI result is available. No native build/typecheck/XCTest, phone/CarPlay/Watch audio, or model memory-utilization claim is made. A maintainer or authorized fork owner must submit and run upstream native CI.",
+  "feature_map_pr_gap": "The current Checked line records 5a822aa while awaiting an actual upstream PR; replace that commit reference with the real PR number for PR-specific feature-map CI.",
+  "artifacts": {
+    "Conduit-LICENSE": {
+      "sha256": "0d4605059a86488f24fae7601a404abe36d305d6b56d7f5e01225507c8c8e3b0",
+      "bytes": 1065
+    },
+    "README.md": {
+      "sha256": "9abb3ddbfa71c8713c1389be12d455eea0086f234b97992617801dc70dbb6adc",
+      "bytes": 5270
+    },
+    "conduit.bundle": {
+      "sha256": "06770d9a06a1c0559792cde878ada7b3b1626a0b766db09f3ce7c4bec0230aa3",
+      "bytes": 22430
+    },
+    "conduit.patch": {
+      "sha256": "a33c9cf486bce2b53f4794deb14d50e2921b7a20695c1520df4d1130189aff90",
+      "bytes": 82528
+    },
+    "simulator-destination.log": {
+      "sha256": "49fe38b3db0246f20e894421313ae09d05101320275863975be6f75bc83b3f21",
+      "bytes": 2457
+    },
+    "source-hashes.json": {
+      "sha256": "5c67ac6391a85c334c5c313fd7c29384eeb23a42d5aa1842d17073bf27420fd1",
+      "bytes": 362
+    },
+    "swift-test-final.log": {
+      "sha256": "6765f28fe64f583f858c8defa174ab7556540d1522bc19fafff0e122d5e9bcc2",
+      "bytes": 7344
+    }
+  },
+  "companion_reviews": {
+    "nyx": "https://github.com/sixgodgit/nyx/pull/47",
+    "notifier": "https://github.com/kaishi00/hermes-conduit-notifier/pull/1300"
+  },
+  "license": {
+    "path": "Conduit-LICENSE",
+    "source": "kaishi00/hermes-conduit LICENSE at the review head",
+    "identifier": "MIT",
+    "copyright": "Copyright (c) 2026 kaishi00"
+  },
+  "publication_blocker": {
+    "fork_creation_api_status": 403,
+    "sixgodgit_client_repository_get_status": 404,
+    "upstream_push_permission": false,
+    "writable_client_fork_available": false,
+    "client_push_to_fork_attempted": false
+  }
+}

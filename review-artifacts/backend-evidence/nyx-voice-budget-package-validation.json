@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "private_validation_only": true,
+  "version": "7.26.1",
+  "requires_python": ">=3.10",
+  "mandatory_dependencies": [],
+  "entry_points": {
+    "hermes_agent.memory_providers": {
+      "nexsandglass": "nexsandglass_hermes",
+      "nyx": "nexsandglass_hermes"
+    },
+    "hermes_agent.plugins": {
+      "nyx-commands": "nexsandglass_hermes_commands",
+      "nyx-reveal": "nexsandglass_hermes_reveal"
+    }
+  },
+  "byte_identical_packaged_python_and_manifests": 136,
+  "sdist_runtime_matches_source": true,
+  "forbidden_wheel_files": [],
+  "artifacts": {
+    "nyx_memory-7.26.1-py3-none-any.whl": {
+      "sha256": "06fe1b5a623303d36dc6f1918e6df51db1b4022c5df49e66dfdd2067cb5e23c3",
+      "bytes": 651095
+    },
+    "nyx_memory-7.26.1.tar.gz": {
+      "sha256": "20eed07c8cfeedbef51f6729b50973361965e07d5d2095ea0d56700b117a9c8c",
+      "bytes": 720335
+    }
+  }
+}
