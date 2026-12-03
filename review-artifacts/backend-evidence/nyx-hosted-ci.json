@@ -1,0 +1,67 @@
+{
+  "headRefOid": "cb54393edbfbf20e3d7f484b70fc3afcdee88782",
+  "isDraft": true,
+  "statusCheckRollup": [
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-03T22:33:55Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/sixgodgit/nyx/actions/runs/47218305296/job/144653695824",
+      "name": "Test (Python 3.10)",
+      "startedAt": "2026-12-03T22:32:06Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-03T22:33:28Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/sixgodgit/nyx/actions/runs/47218305296/job/144653696084",
+      "name": "Test (Python 3.11)",
+      "startedAt": "2026-12-03T22:32:06Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-03T22:33:26Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/sixgodgit/nyx/actions/runs/47218305296/job/144653695887",
+      "name": "Test (Python 3.12)",
+      "startedAt": "2026-12-03T22:32:05Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-03T22:33:24Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/sixgodgit/nyx/actions/runs/47218305296/job/144653695564",
+      "name": "Test (Python 3.13)",
+      "startedAt": "2026-12-03T22:32:05Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-03T22:35:27Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/sixgodgit/nyx/actions/runs/47218305296/job/144653695889",
+      "name": "Windows erasure (Python 3.10)",
+      "startedAt": "2026-12-03T22:32:05Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-03T22:34:43Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/sixgodgit/nyx/actions/runs/47218305296/job/144653695204",
+      "name": "Windows erasure (Python 3.14)",
+      "startedAt": "2026-12-03T22:32:05Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    }
+  ],
+  "url": "https://github.com/sixgodgit/nyx/pull/47"
+}
