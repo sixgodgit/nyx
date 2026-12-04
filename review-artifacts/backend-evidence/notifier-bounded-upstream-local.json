@@ -1,0 +1,39 @@
+{
+  "checked_at_utc": "2026-12-03T22:29:07.413660+00:00",
+  "notifier_head": "36de62d308f9b3d771bce5a099943049dfcbe64b",
+  "hermes_head": "1047b6411692fccadc49dece77a1f24a87639f87",
+  "generated_contract": "current; identical to origin/main a092650",
+  "install_scan": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "scanner": "plugin-guard-v12",
+    "shipped_clone_accepted": true,
+    "malicious_readme_control_held": true
+  },
+  "memory_discovery": {
+    "passed": 1,
+    "xfailed": 1,
+    "failed": 0,
+    "known_failure": "upstream whole-folder parsing without plugin discovery load"
+  },
+  "imports": {
+    "passed": 0,
+    "failed": 1,
+    "full_contract_pass": false,
+    "limitations": [
+      "Validation environment does not have requests/python-multipart",
+      "Hermes1047 has root toolsets.py, not tools.toolsets expected by unchanged current notifier contract"
+    ]
+  },
+  "logs": [
+    "notifier-bounded-upstream-local.log",
+    "notifier-bounded-upstream-memory-scan.log"
+  ],
+  "not_run": [
+    "Real full dashboard contract against CI-installed latest released Hermes",
+    "Private user server",
+    "Voice transport/model/hardware"
+  ],
+  "review": "No new blocking bounded-route defect identified; legacy route unchanged unless explicit validated options are supplied. Short timeout retains provider lock until actual completion; unchanged quotas/profile cache and private response errors."
+}

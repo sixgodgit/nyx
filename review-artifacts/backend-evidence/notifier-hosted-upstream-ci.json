@@ -1,0 +1,10 @@
+{
+  "run": "https://github.com/kaishi00/hermes-conduit-notifier/actions/runs/47217945702",
+  "notifier_commit": "36de62d308f9b3d771bce5a099943049dfcbe64b",
+  "hermes_version": "v0.23.6",
+  "passed": 139,
+  "known_xfailed": 13,
+  "conclusion": "success",
+  "duration_seconds": 450.17,
+  "scope": "Full upstream contract on actual GitHub-hosted Hermes installation; independent of the incomplete partial local import environment."
+}

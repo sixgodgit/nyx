@@ -1,0 +1,70 @@
+Building for debugging...
+[1 / 5] Conduit
+[2 / 6] Conduit
+[9 / 14] ConduitTests-product
+[13 / 19] Conduit
+[17 / 20] ConduitTests-product
+[21 / 23] ConduitTests-test-runner
+[24 / 24] ConduitTests-test-runner
+Build complete! (2.07 secs)
+Test Suite 'All tests' started at 2026-12-03 22:27:37.441
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-03 22:27:37.442
+Test Suite 'GPTLiveMemoryCoordinatorTests' started at 2026-12-03 22:27:37.442
+Test Case 'GPTLiveMemoryCoordinatorTests.testAChangedQueryStillWaitsForFailureCooldown' started at 2026-12-03 22:27:37.442
+Test Case 'GPTLiveMemoryCoordinatorTests.testAChangedQueryStillWaitsForFailureCooldown' passed (0.005 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testAProviderErrorHasCooldownAndDoesNotAutomaticallyLoopTheSameQuery' started at 2026-12-03 22:27:37.447
+Test Case 'GPTLiveMemoryCoordinatorTests.testAProviderErrorHasCooldownAndDoesNotAutomaticallyLoopTheSameQuery' passed (0.003 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testARejectedTransportIsNotReportedAsQueued' started at 2026-12-03 22:27:37.451
+Test Case 'GPTLiveMemoryCoordinatorTests.testARejectedTransportIsNotReportedAsQueued' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testASRRevisionBackToEarlierTextStillGetsAFreshCurrentResult' started at 2026-12-03 22:27:37.453
+Test Case 'GPTLiveMemoryCoordinatorTests.testASRRevisionBackToEarlierTextStillGetsAFreshCurrentResult' passed (0.005 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testAbsoluteDeadlineWinsWhenTheTimeoutTaskHasNotRunYet' started at 2026-12-03 22:27:37.457
+Test Case 'GPTLiveMemoryCoordinatorTests.testAbsoluteDeadlineWinsWhenTheTimeoutTaskHasNotRunYet' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testAnEmptyNewUtteranceInvalidatesTheEarlierInFlightAnswer' started at 2026-12-03 22:27:37.459
+Test Case 'GPTLiveMemoryCoordinatorTests.testAnEmptyNewUtteranceInvalidatesTheEarlierInFlightAnswer' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testConsentIsCheckedAgainBeforeDelivery' started at 2026-12-03 22:27:37.461
+Test Case 'GPTLiveMemoryCoordinatorTests.testConsentIsCheckedAgainBeforeDelivery' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testConsentIsCheckedAgainBeforeTheDebouncedLookup' started at 2026-12-03 22:27:37.462
+Test Case 'GPTLiveMemoryCoordinatorTests.testConsentIsCheckedAgainBeforeTheDebouncedLookup' passed (0.001 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testEmptyProviderResultsNeverSendAReferencePrefixAlone' started at 2026-12-03 22:27:37.463
+Test Case 'GPTLiveMemoryCoordinatorTests.testEmptyProviderResultsNeverSendAReferencePrefixAlone' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testEndingAndBeginningAnotherCallDiscardsAnUncooperativeOldReply' started at 2026-12-03 22:27:37.465
+Test Case 'GPTLiveMemoryCoordinatorTests.testEndingAndBeginningAnotherCallDiscardsAnUncooperativeOldReply' passed (0.004 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testExactlyOneFrameIncludingTheReferencePrefixIsAccepted' started at 2026-12-03 22:27:37.469
+Test Case 'GPTLiveMemoryCoordinatorTests.testExactlyOneFrameIncludingTheReferencePrefixIsAccepted' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testFiveHundredCodePointsAreQueriedWholeAndFiveHundredOneAreNot' started at 2026-12-03 22:27:37.470
+Test Case 'GPTLiveMemoryCoordinatorTests.testFiveHundredCodePointsAreQueriedWholeAndFiveHundredOneAreNot' passed (0.004 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testOversizedResponseIsOmittedWholeNeverSplitBeforeItsCondition' started at 2026-12-03 22:27:37.474
+Test Case 'GPTLiveMemoryCoordinatorTests.testOversizedResponseIsOmittedWholeNeverSplitBeforeItsCondition' passed (0.002 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testReconnectDoesNotResetTheRollingRateLimit' started at 2026-12-03 22:27:37.476
+Test Case 'GPTLiveMemoryCoordinatorTests.testReconnectDoesNotResetTheRollingRateLimit' passed (0.004 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testRequestsHaveMinimumSpacingEvenWhenResponsesAreFast' started at 2026-12-03 22:27:37.480
+Test Case 'GPTLiveMemoryCoordinatorTests.testRequestsHaveMinimumSpacingEvenWhenResponsesAreFast' passed (0.004 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testRevisionsDropOldResultsAndCoalesceTheNewestWithoutOverlappingReads' started at 2026-12-03 22:27:37.484
+Test Case 'GPTLiveMemoryCoordinatorTests.testRevisionsDropOldResultsAndCoalesceTheNewestWithoutOverlappingReads' passed (0.005 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testRollingMinuteLimitKeepsTheNewestCandidateUntilQuotaReturns' started at 2026-12-03 22:27:37.489
+Test Case 'GPTLiveMemoryCoordinatorTests.testRollingMinuteLimitKeepsTheNewestCandidateUntilQuotaReturns' passed (0.006 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testScopeInvalidationDropsTheOldSourceAndDoesNotReuseItsResult' started at 2026-12-03 22:27:37.495
+Test Case 'GPTLiveMemoryCoordinatorTests.testScopeInvalidationDropsTheOldSourceAndDoesNotReuseItsResult' passed (0.004 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testStableLatestTranscriptIsDebouncedAndConsecutiveDuplicatesAreOneRead' started at 2026-12-03 22:27:37.499
+Test Case 'GPTLiveMemoryCoordinatorTests.testStableLatestTranscriptIsDebouncedAndConsecutiveDuplicatesAreOneRead' passed (0.004 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testStartingAndInactiveTranscriptsNeverPerformAGenericRecall' started at 2026-12-03 22:27:37.503
+Test Case 'GPTLiveMemoryCoordinatorTests.testStartingAndInactiveTranscriptsNeverPerformAGenericRecall' passed (0.001 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testTheSameWordsInANewUserEntryAreANewLookupNotAContentCache' started at 2026-12-03 22:27:37.504
+Test Case 'GPTLiveMemoryCoordinatorTests.testTheSameWordsInANewUserEntryAreANewLookupNotAContentCache' passed (0.005 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testTheServerCodePointQueryLimitRejectsComplexEmojiWithoutTruncation' started at 2026-12-03 22:27:37.509
+Test Case 'GPTLiveMemoryCoordinatorTests.testTheServerCodePointQueryLimitRejectsComplexEmojiWithoutTruncation' passed (0.001 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testTimeoutNeverFreesAnIgnoredCancellationSlotOrSendsItsLateResult' started at 2026-12-03 22:27:37.510
+Test Case 'GPTLiveMemoryCoordinatorTests.testTimeoutNeverFreesAnIgnoredCancellationSlotOrSendsItsLateResult' passed (0.005 seconds)
+Test Case 'GPTLiveMemoryCoordinatorTests.testWholeChineseMultilineConditionsRemainUnmodifiedInOneAppend' started at 2026-12-03 22:27:37.515
+Test Case 'GPTLiveMemoryCoordinatorTests.testWholeChineseMultilineConditionsRemainUnmodifiedInOneAppend' passed (0.002 seconds)
+Test Suite 'GPTLiveMemoryCoordinatorTests' passed at 2026-12-03 22:27:37.517
+	 Executed 24 tests, with 0 failures (0 unexpected) in 0.074 (0.074) seconds
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-03 22:27:37.517
+	 Executed 24 tests, with 0 failures (0 unexpected) in 0.074 (0.074) seconds
+Test Suite 'All tests' passed at 2026-12-03 22:27:37.517
+	 Executed 24 tests, with 0 failures (0 unexpected) in 0.074 (0.074) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

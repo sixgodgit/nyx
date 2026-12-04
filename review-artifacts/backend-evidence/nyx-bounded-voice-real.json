@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "checks": {
+    "real_provider_source": true,
+    "bounded_original_multiline": true,
+    "canonical_trace": true,
+    "tiny_budget_omits_whole_source": true,
+    "legacy_request_retained": true,
+    "external_source_is_not_upgraded": true,
+    "tainted_source_is_not_recalled": true,
+    "ambient_profile_cannot_change_store": true,
+    "short_lock_wait_has_no_late_facts": true,
+    "short_wait_does_not_poison_provider": true,
+    "reads_do_not_rewrite_journal": true,
+    "forget_invalidates_bounded_read": true,
+    "restore_recalls_original": true,
+    "byte_exact_roundtrip_and_same_id": true
+  },
+  "hermes_commit": "1047b6411692fccadc49dece77a1f24a87639f87",
+  "conduit_commit": "e475743a5d9361ae844726d7329153b4779d8780",
+  "limits": [
+    "in-process HTTP and disposable configuration; no dashboard login or audio",
+    "bounded waiter and expired output; arbitrary provider I/O remains cooperative"
+  ]
+}

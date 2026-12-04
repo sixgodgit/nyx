@@ -1,0 +1,58 @@
+# os_version_matches: exact numeric components
+  ok: identical single component matches
+  ok: identical two components match
+  ok: 26.1 does not match 26.10
+  ok: 26.10 does not match 26.1
+  ok: 26 does not match 26.0 (no padding)
+  ok: 26.0 does not match 26 (no shortening)
+  ok: 26.0 does not match 26.0.1
+  ok: three identical components match
+  ok: 9 vs 10 does not match
+  ok: empty wanted never matches
+  ok: non-numeric wanted never matches
+  ok: non-numeric actual never matches
+  ok: dot-only wanted never matches
+  ok: leading dot never matches
+  ok: trailing dot never matches
+  ok: double dot never matches
+  ok: missing argument fails closed under set -u
+# simruntime_version: runtime key normalization
+  ok: iOS runtime key extracts dotted version
+  ok: two-digit minor is preserved verbatim
+  ok: non-iOS runtime key is rejected
+  ok: arbitrary string is rejected
+# simulator_udid: OS-qualified lookup against fixture payload
+  ok: unset SIMULATOR_OS picks the newest matching runtime
+  ok: matching SIMULATOR_OS picks that exact runtime
+  ok: older matching runtime resolves too
+  ok: 26.10 is pinned exactly (26.1 cannot satisfy it)
+  ok: OS major-only form never falls back to a runtime
+  ok: unavailable OS fails despite the name existing elsewhere
+  ok: name on another runtime is not substituted
+  ok: unknown device name fails with OS pin
+  ok: unknown device name fails without OS pin
+# build_destination: UDID-pinned destination with name-based fallback
+  ok: destination pins the resolved device UDID and arch
+  ok: OS pin carries into the resolved destination
+  ok: SIMULATOR_ARCH override carries into the destination
+  ok: unresolvable UDID falls back to the name-based destination
+  ok: OS pin survives in the fallback destination
+# decimal_seconds: seconds overrides that reach $(( ))
+  ok: plain number is kept
+  ok: 08 is read as 8, not invalid octal
+  ok: 09 is read as 9, not invalid octal
+  ok: 060 is read as 60, not octal 48
+  ok: all zeros are 0
+  ok: empty value takes the fallback
+  ok: non-numeric value takes the fallback
+  ok: negative value takes the fallback
+  ok: value above one day is clamped
+  ok: oversized value is clamped, not wrapped
+  ok: leading zeros do not count toward the size
+  ok: result is safe in arithmetic
+  ok: non-numeric fallback is refused, not printed back
+  ok: non-numeric fallback prints nothing on stdout
+# bash syntax gate
+  ok: ci-lib.sh parses
+
+passed: 50  failed: 0  skipped: 0
