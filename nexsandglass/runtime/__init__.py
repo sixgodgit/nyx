@@ -42,6 +42,7 @@ from .composition import (  # noqa: E402
 from .presentation import (  # noqa: E402
     PresentationOptions, DisplayTranslation, FactPresentation, present_fact, recall_presented,
 )
+from .working_memory import WorkingMemory, WorkingTask  # noqa: E402
 
 __all__ = [
     "observe", "recall", "recall_request", "feedback", "forget", "restore", "purge_forgotten",
@@ -49,6 +50,7 @@ __all__ = [
     "get_orchestrator",
     "MemoryContext", "ObserveReport", "MemoryBundle", "MemoryObject",
     "RecallRequest", "EvidenceRef", "ContextPacket", "LanguageContext", "StoreContext", "store_scope",
+    "WorkingMemory", "WorkingTask",
     "ContextItem", "ContextSection", "CompositionResult", "compose_context",
     "PresentationOptions", "DisplayTranslation", "FactPresentation", "present_fact", "recall_presented",
     "NYX_RUNTIME",

@@ -25,10 +25,13 @@ from dataclasses import dataclass, field
 
 # B0 运行时开关：NYX_RUNTIME=0 紧急回滚旧路径（打 deprecated 日志）
 NYX_RUNTIME = os.environ.get("NYX_RUNTIME", "1") == "1"
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from nexsandglass.engram.types import MemoryObject
 from nexsandglass.runtime.contracts import ContextPacket, RecallRequest, packet_for
+
+if TYPE_CHECKING:
+    from nexsandglass.runtime.working_memory import WorkingMemory
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +160,7 @@ def recall(
         )
 
 
-def recall_request(request: RecallRequest) -> ContextPacket:
+def recall_request(request: RecallRequest, *, working_memory: WorkingMemory | None = None) -> ContextPacket:
     """Typed recall over the existing planner; legacy recall(str) is unchanged.
 
     IDs are correlation metadata, not authorization or persistent filters.
@@ -166,8 +169,13 @@ def recall_request(request: RecallRequest) -> ContextPacket:
     if not isinstance(request, RecallRequest):
         raise TypeError("request must be a RecallRequest")
     try:
-        from nexsandglass.runtime.orchestrator import get_orchestrator
-        packet = get_orchestrator().recall_request(request)
+        if working_memory is not None:
+            packet = working_memory._recall(request)
+        elif request.working_version is not None:
+            return packet_for(request, status="error", degraded=True, reason_codes=("working_scope_required",))
+        else:
+            from nexsandglass.runtime.orchestrator import get_orchestrator
+            packet = get_orchestrator().recall_request(request)
         if not isinstance(packet, ContextPacket):
             raise TypeError("typed recall did not return a ContextPacket")
         return packet
