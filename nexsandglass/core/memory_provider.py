@@ -388,6 +388,8 @@ class NexSandglassProvider(MemoryProvider):
         self._system_required_missing = False
         self._voice_required_missing = False
         self._last_view_references = ()
+        self._turn_focus = None
+        self._working_turn_session = None
 
     # ═══════ MemoryProvider 核心接口 ═══════
 
@@ -494,6 +496,8 @@ class NexSandglassProvider(MemoryProvider):
         # v7.17.0 以前写进 os.environ：一个进程服务多个 profile 时，第一个 profile 的设置粘住所有 profile。
         # 读的时候仍然是环境变量 > nyx.json
         self._profile_env = self._env_from(cfg)
+        self._turn_focus = None
+        self._working_turn_session = None
         bound = getattr(self, "_store_context", None)
         if bound is not None:
             from dataclasses import replace
@@ -951,10 +955,32 @@ class NexSandglassProvider(MemoryProvider):
         except Exception:
             return ""
 
+    def _working_turn_owner(self, query, session_id):
+        """Only a host-attributed, current primary Hermes turn can carry a focus."""
+        if (not session_id or session_id != getattr(self, "_working_turn_session", None)
+                or session_id != self._session_id or self._platform == "conduit_voice"
+                or session_id == "conduit-voice" or self._agent_context != "primary"
+                or self._turn_no < 1 or _clean(self._turn_message) != _clean(query)
+                or getattr(self, "_store_context", None) is None):
+            return None
+        author = self._turn_author or {}
+        if author.get("is_bot") or self._user_source() != "user":
+            return None
+        if (self._owner_ids or author) and not author.get("id"):
+            return None
+        return (str(author.get("id") or ""), str(author.get("name") or ""))
+
     def prefetch(self, query: str, *, session_id: str = "") -> str:
         """Render this turn against the shared quota left by returned snapshots."""
         from nexsandglass.runtime.composition import ContextItem, ContextSection
+        from nexsandglass.language.query import is_focus_question
         self._last_recall = None
+        previous = getattr(self, "_turn_focus", None)
+        self._turn_focus = None
+        owner = self._working_turn_owner(query, session_id)
+        self._working_turn_session = None
+        followup = is_focus_question(query or "")
+        carried = None
         reserved = max(getattr(self, "_system_reserved_tokens", 0),
                        getattr(self, "_voice_reserved_tokens", 0))
         budget = min(self._prefetch_budget, max(0, self._context_tokens() - reserved))
@@ -968,9 +994,17 @@ class NexSandglassProvider(MemoryProvider):
                 if warm is not None and warm.is_alive():
                     warm.join(_as_int(os.environ.get("NYX_WARM_WAIT_SECONDS"), 10))
                 try:
-                    items, objs, withheld = self._recall_view(
-                        _clean(query), session_id=session_id, token_budget=budget)
-                    refs = getattr(self, "_last_view_references", ())
+                    if previous and followup and owner is not None:
+                        work, task, turn, speaker = previous
+                        if turn + 1 == self._turn_no and speaker == owner:
+                            carried = work.focus_record(task.version)
+                    if carried:
+                        text, date, ref = carried
+                        items, refs, withheld = [(text, date)], (ref,), 0
+                    else:
+                        items, objs, withheld = self._recall_view(
+                            _clean(query), session_id=session_id, token_budget=budget)
+                        refs = getattr(self, "_last_view_references", ())
                     entries = tuple(ContextItem(str(i), _memory_line(text, date),
                                                 evidence=(refs[i],) if i < len(refs) else ())
                                     for i, (text, date) in enumerate(items))
@@ -998,6 +1032,18 @@ class NexSandglassProvider(MemoryProvider):
         packet, trace = self._render_context(
             request, sections, reserved_tokens=reserved, reason_codes=errors,
             max_chars=4000 if self._platform == "conduit_voice" else None)
+        if carried and work.focus_record(task.version) != carried:
+            packet, trace = self._render_context(
+                request, [section for section in sections if section.key != "retrieval"],
+                reserved_tokens=reserved, reason_codes=(*errors, "working_focus_changed"))
+        if owner is not None and not followup and len(packet.evidence) == 1:
+            ref = packet.evidence[0]
+            if (ref.source_mem_id and ref.trust_signal == "trusted"
+                    and ref.retrieval_source in ("search_router", "shadow", "sandglass")):
+                from nexsandglass.runtime import WorkingMemory
+                work = WorkingMemory(self._store_context, request.session_id)
+                task = work.activate("hermes-turn", focus_id=ref.source_mem_id)
+                self._turn_focus = (work, task, self._turn_no, owner)
         self._remember_context(packet, trace)
         if packet.evidence:
             self._last_recall = len(packet.evidence)
@@ -1031,6 +1077,9 @@ class NexSandglassProvider(MemoryProvider):
 
     def on_turn_start(self, turn_number: int, message: str, **kwargs) -> None:
         """记下这一轮是谁写的（多人会话里 sync_turn 可能拿不到 turn_author）；核对保险箱的确认短语。"""
+        if int(turn_number or 0) != self._turn_no + 1:
+            self._turn_focus = None
+        self._working_turn_session = self._session_id
         self._turn_no = int(turn_number or 0)
         self._turn_message = message if isinstance(message, str) else ""
         if _vault.level() == "on":
@@ -1157,6 +1206,8 @@ class NexSandglassProvider(MemoryProvider):
 
     def shutdown(self) -> None:
         """清理。"""
+        self._turn_focus = None
+        self._working_turn_session = None
         logger.info("NexSandglass MemoryProvider shutdown")
 
     # ═══════ fact_store / fact_feedback ═══════
@@ -1415,6 +1466,8 @@ class NexSandglassProvider(MemoryProvider):
         宿主正常调用 sync_turn 时，每一轮已按真实作者落过了；这里再按 role 落一遍，
         会把多人会话里别人说的话重新记成「主人说的」。
         """
+        self._turn_focus = None
+        self._working_turn_session = None
         try:
             if self._can_write() and not self._turn_count and not _recording.paused():
                 from nexsandglass.runtime.orchestrator import get_orchestrator
@@ -1438,6 +1491,8 @@ class NexSandglassProvider(MemoryProvider):
 
     def on_session_switch(self, new_session_id: str, *, parent_session_id: str = "",
                           reset: bool = False, rewound: bool = False, **kwargs) -> None:
+        self._turn_focus = None
+        self._working_turn_session = None
         if reset:
             self._reset_context_state()
             self._turn_no = 0

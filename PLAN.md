@@ -8,7 +8,7 @@
 
 1. M1 已发布 v7.25.0；继续保留现有接口和用户数据。
 2. 7.26.1 已正式发布到 GitHub 与 PyPI，包含 LANG-06 修复与限定范围共同验收；LANG-00 至 LANG-05 与 Windows 修复已随此前 7.26.0 发布。
-3. M2-01 已实现显式工作记忆接口，下一项是宿主接入和真实对话验收。
+3. M2-01 已实现显式工作记忆接口并接入 Hermes 相邻轮次预取。下一项是贯通 GPT-Live 通话身份和转写修订。
 4. 随后依次推进 M3 动态世界、M4 经验闭环、M5 多设备与生态。
 
 其他阶段目前只做方案。不得把已有文件骨架、接口成功或相关模块存在当作整个阶段完成，也不把计划当作推送、部署或发布授权。
@@ -19,7 +19,7 @@
 | --- | --- | --- | --- | --- |
 | M1 内核收敛 | M1-01 至 M1-06 已验收并发布 v7.25.0 | M2-01；实际语音部署另待连通验证 | 保留现有数据与接口，逐路径验收 | [M1 方案](docs/plans/m1-core.md) |
 | LANG 语言解耦 | LANG-00 至 LANG-05 已发布；LANG-06 限定范围验收通过并合入 main，已随 7.26.1 发布 | M2-01 | [共同门禁与未测边界](docs/language-acceptance.md) | [语言方案](docs/plans/language-decoupling.md) |
-| M2 连续交互 | M2-01 工作记忆内核已在分支实现；手机 GPT-Live 自动召回已发布 | 工作记忆接入宿主，测量对话和语音应用 | M1 + LANG 技术前置限定范围通过；真机验收另行执行 | [M2 方案](docs/plans/m2-continuous-interaction.md)、[语音接入调查](docs/plans/m2-voice-memory.md) |
+| M2 连续交互 | M2-01 工作记忆内核已在分支实现；手机 GPT-Live 自动召回已发布 | GPT-Live 通话作用域与跨轮修订，测量模型实际采用 | M1 + LANG 技术前置限定范围通过；真机验收另行执行 | [M2 方案](docs/plans/m2-continuous-interaction.md)、[语音接入调查](docs/plans/m2-voice-memory.md) |
 | M3 动态世界 | 已规划，未开发 | 固定一个动态找物任务 | M1 + LANG + M2 任务上下文稳定 | [M3 方案](docs/plans/m3-world-state.md) |
 | M4 经验闭环 | 已规划，未开发 | 任务经历、动作与结果契约 | M3 可记录可信状态变化 | [M4 方案](docs/plans/m4-experience.md) |
 | M5 多设备与生态 | 已规划，未开发 | 真实设备需求与一致性边界 | 核心稳定且存在跨设备需求 | [M5 方案](docs/plans/m5-ecosystem.md) |
@@ -53,7 +53,7 @@
 
 | ID | 交付 | 状态 | 关键验收 |
 | --- | --- | --- | --- |
-| M2-01 | 有界工作记忆与任务状态 | 独立分支已实现内核与回放；宿主接入待完成 | 指代、任务切换、未完成事项均有作用域与版本 |
+| M2-01 | 有界工作记忆与任务状态 | 独立分支已实现内核、回放及 Hermes 单焦点续接 | 指代、任务切换、未完成事项均有作用域与版本 |
 | M2-02 | 稳定转写预取与宿主能力协商 | 手机 GPT-Live 自动召回已发布；Nyx 有界提供方仍在草稿评审 | 真机注入时机、模型采用及跨厂商验收待完成 |
 | M2-03 | 最新轮次/修订管理、失效与迟到结果淘汰 | 待前置验收 | 场景回放中无跨轮误注入；这是 M1 关联字段之上的新调度能力 |
 | M2-04 | 幂等写入与通话结束归档对账 | 待前置验收 | 转写修订、断线重连、重试和归档不会重复晋升 |
@@ -260,3 +260,9 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - 复核确认 Conduit 自动召回和断句修复已合入，原生 Xcode Smoke 和 CI Gate 通过，两个提交均包含在 iOS build 296。notifier 已合入可选有界参数，Nyx 草稿 #47 六项 CI 通过。实机、模型采用及上游审阅遗留项单独跟踪。 [自动召回](https://github.com/kaishi00/hermes-conduit/pull/3936) · [断句修复](https://github.com/kaishi00/hermes-conduit/pull/3944) · [notifier](https://github.com/kaishi00/hermes-conduit-notifier/pull/1315) · [Nyx 草稿](https://github.com/sixgodgit/nyx/pull/47) · [上游遗留项](https://github.com/kaishi00/hermes-conduit/issues/3938)
 - `codex/m2-continuous-interaction` 从 main `b97fec5` 创建。工作记忆使用显式 StoreContext 和会话，绑定当前任务、场景版本和 canonical 来源。复用原有召回路径，支持待办引用、切换时淘汰旧结果和宿主发送确认。任务状态只驻留内存，宿主可从可信输入重放。 [宿主契约](docs/plans/m2-continuous-interaction.md#m2-01-宿主契约)
 - Python 3.12 和 3.13 各 **1474 项通过、2 项跳过**，包含 11 个新增工作记忆用例及实际 Hermes/notifier 源码集成。跳过项是原生 Windows 文件共享测试和既有三元组用例。冻结 LANG-06 门禁、wheel/sdist 严格检查及全新环境离线安装后的工作记忆冒烟测试均通过。分支候选可供本地审阅，现网启用需后续宿主接入和发版。
+
+**Hermes 相邻轮次宿主接入（2026-12-05，本地分支）**
+
+- 已通过实际 Hermes 插件发现和 `MemoryManager.on_turn_start / prefetch_all` 演练同一来源的中英文追问、访客隔离和跳轮失效。工作记忆只保存档案内的单一来源引用，继续使用原有日期、语言及共享预算。宿主生成记录中的发送和采用状态保持未知。
+- notifier 使用共享的 `conduit-voice`，手机逐轮自动召回已发布，通话之间的焦点隔离仍需要独立的通话 ID。当前宿主试验使用临时档案及合成对话。 [接入条件和例子](docs/plans/m2-continuous-interaction.md#hermes-相邻轮次接入)
+- Python 3.12 与 3.13 各 1484 项通过、2 项跳过（原生 Windows 文件共享及既有三元组场景）。真实 Hermes 和 notifier 源码参与两轮回归。LANG-06 冻结证据门禁、wheel/sdist 严格检查及全新环境离线安装后的 provider 续接均通过。

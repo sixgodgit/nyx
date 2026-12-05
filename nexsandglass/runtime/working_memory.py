@@ -100,6 +100,21 @@ class WorkingMemory:
         with self._lock:
             return refs if self._task is task else ()
 
+    def focus_record(self, version: str) -> tuple[str, str, EvidenceRef] | None:
+        """Read the complete, dated, currently trusted focus for a host renderer."""
+        self._check_store()
+        with self._lock:
+            task = self._task
+        if task is None or task.version != version or task.focus_id is None:
+            return None
+        with self._store.bind():
+            row = self._focus(task)
+            ref = source_reference(task.focus_id, "working_task") if row else None
+        with self._lock:
+            if self._task is not task or ref is None:
+                return None
+            return row["text"], str(row["ts"])[:10], ref
+
     def sent_source_ids(self, version: str) -> tuple[str, ...]:
         """Read still-visible canonical IDs explicitly confirmed sent by the host."""
         self._check_store()

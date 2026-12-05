@@ -27,6 +27,17 @@ _PHRASES = {**{"concept:" + k: v for k, v in ALIASES.items()},
             **{"topic:" + k: v for k, v in _TOPICS.items()}}
 
 
+# Restrict automatic continuation to whole questions with no newly named subject.
+_FOCUS_QUESTION = re.compile(
+    r"(?:where (?:is|was) (?:it|that)(?: (?:now|again))?|where[’']s (?:it|that)|"
+    r"(?:它|那个|那個)(?:现在|現在)?(?:放|放在|在)(?:哪里|哪裡|哪儿|哪兒|哪)|"
+    r"what was that again|刚才那条是什么|剛才那條是什麼)[?？。.!！]*", re.I)
+
+
+def is_focus_question(query: str) -> bool:
+    return len(query) <= 100 and _FOCUS_QUESTION.fullmatch(" ".join(query.split())) is not None
+
+
 def _pattern(alias):
     escaped = re.escape(alias)
     return r"(?<!\w)" + escaped + r"(?!\w)" if alias.isascii() else escaped
