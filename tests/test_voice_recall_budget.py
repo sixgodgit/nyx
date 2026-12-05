@@ -1,0 +1,428 @@
+"""Bounded voice reads preserve complete canonical evidence and store identity."""
+from pathlib import Path
+from types import SimpleNamespace
+import threading
+import time
+from unittest.mock import Mock
+
+import pytest
+
+from nexsandglass.core import memid, provenance
+from nexsandglass.core.memory_provider import NexSandglassProvider
+from nexsandglass.engram.types import MemoryObject
+from nexsandglass.runtime import (ContextItem, ContextSection, EvidenceRef, LanguageContext,
+                                 RecallRequest, observe, forget, restore)
+from nexsandglass.runtime.composition import estimate_tokens
+from nexsandglass.runtime.facade import MemoryContext
+from nexsandglass.runtime.host_context import recall_host_context, render_host_context
+from nexsandglass.runtime.presentation import PresentationOptions
+
+
+@pytest.fixture
+def provider(tmp_path, monkeypatch):
+    import nexsandglass_hermes as config
+    monkeypatch.delenv("NEXSANDBASE_HOME", raising=False)
+    monkeypatch.setattr(NexSandglassProvider, "_warm_async", lambda self: None)
+    home = tmp_path/"hermes"
+    config.save_config({"data_dir": str(tmp_path/"memory"), "semantic": "off", "auto_purge": "off",
+                        "prefetch_tokens": 1000, "context_tokens": 2000}, str(home))
+    p = NexSandglassProvider()
+    p.initialize("voice-fixture", hermes_home=str(home), platform="conduit_voice", agent_context="primary")
+    yield p
+    p.shutdown()
+    memid.close_store_connections()
+
+
+def record(provider, text, source="user"):
+    with provider._store_context.bind():
+        assert observe(text, source=source, force_promote=True).ok
+        return next(r["mem_id"] for r in memid.iter_all() if r["text"] == text)
+
+
+def candidates(monkeypatch, provider, pairs):
+    """Fault-inject retrieval candidates; binding/hydration/rendering stay real."""
+    from nexsandglass.runtime import orchestrator
+    objects = []
+    with provider._store_context.bind():
+        for mid, summary in pairs:
+            row = memid.get(mid) if mid else None
+            objects.append(MemoryObject(memory_id="derived:"+str(len(objects)), content=summary,
+                provenance="wthread", source_id=str(row["line_start"]) if row else None,
+                origin="user", trust_signal="trusted", valid_from="unrelated-derived-window"))
+    def lookup(query, budget, **kwargs):
+        request = kwargs["request"]
+        mc = MemoryContext(objects=objects, candidate_mode=True)
+        mc.packet = orchestrator._context_packet(mc, request, False)
+        return mc
+    monkeypatch.setattr(orchestrator, "get_orchestrator", lambda: SimpleNamespace(
+        recall_planner=SimpleNamespace(recall=lookup)))
+    return objects
+
+
+def section(text, *, required=False):
+    return (ContextSection("retrieval", "Original evidence", (
+        ContextItem("original", text, required=required, evidence=(EvidenceRef("source", "source"),)),)),)
+
+
+@pytest.mark.parametrize("text", [
+    "I am allergic to peanuts,\nbut peanut oil has not been assessed.",
+    "我对花生过敏，\n但是花生油还没有确认。",
+    "Cobalt case note 🌙\nNOT approved for use on Mondays.",
+])
+def test_utf8_admission_keeps_the_whole_item_and_its_framing(text):
+    request = RecallRequest("question", token_budget=1000)
+    unbounded, _ = render_host_context(request, section(text, required=True))
+    size = len(unbounded.text.encode("utf-8"))
+    fitted, _ = render_host_context(request, section(text, required=True), max_utf8_bytes=size)
+    assert fitted.text == unbounded.text and fitted.evidence == unbounded.evidence
+    assert fitted.est_tokens == estimate_tokens(fitted.text) <= request.token_budget
+    rejected, trace = render_host_context(request, section(text, required=True), max_utf8_bytes=size-1)
+    assert rejected.text == "" and rejected.evidence == () and rejected.status == "error"
+    assert trace.required_omitted == (("retrieval", "original"),)
+
+
+def test_utf8_and_token_and_character_caps_are_independent():
+    request = RecallRequest("question", token_budget=100)
+    sections = (ContextSection("retrieval", "Facts", (
+        ContextItem("long", "超长条件"*40+"\n仍未确认，不能推断。", evidence=(EvidenceRef("long", "long"),)),
+        ContextItem("short", "杯子在书桌。", evidence=(EvidenceRef("short", "short"),)))),)
+    packet, trace = render_host_context(request, sections, max_chars=90, max_utf8_bytes=90)
+    assert "杯子在书桌。" in packet.text and "超长条件" not in packet.text
+    assert len(packet.text.encode()) <= 90 and len(packet.text) <= 90
+    assert packet.est_tokens == estimate_tokens(packet.text) <= 100
+    assert {e.source_mem_id for e in packet.evidence} == {"short"}
+    assert trace.omitted_count == 1
+
+
+def test_presentation_is_included_in_the_byte_cap():
+    request = RecallRequest("question", token_budget=1000,
+                            language=LanguageContext(response_language="zh", response_basis="user"))
+    source = section("I am not allergic to peanuts.", required=True)
+    full, _ = render_host_context(request, source, presentation=PresentationOptions("zh"))
+    assert len(full.text.encode()) > len(source[0].items[0].text.encode())
+    packet, _ = render_host_context(request, source, presentation=PresentationOptions("zh"),
+                                    max_utf8_bytes=len(full.text.encode())-1)
+    assert not packet.text and not packet.evidence
+
+
+@pytest.mark.parametrize("value", [-1, True, False, 1.5, "500"])
+def test_invalid_byte_limits_fail_before_reading_sources(monkeypatch, value):
+    from nexsandglass.runtime import orchestrator
+    spy = Mock(side_effect=AssertionError("must not read sources"))
+    monkeypatch.setattr(orchestrator, "get_orchestrator", spy)
+    with pytest.raises(ValueError):
+        render_host_context(RecallRequest("query"), (), max_utf8_bytes=value)
+    with pytest.raises(ValueError):
+        recall_host_context(RecallRequest("query"), max_utf8_bytes=value)
+    spy.assert_not_called()
+
+
+def test_default_render_export_is_unchanged():
+    request = RecallRequest("question")
+    default, trace = render_host_context(request, section("Original evidence"))
+    explicit, explicit_trace = render_host_context(request, section("Original evidence"), max_utf8_bytes=None)
+    assert default.to_dict() == explicit.to_dict() and trace.to_dict() == explicit_trace.to_dict()
+    assert "max_utf8_bytes" not in default.to_dict()
+
+
+def test_zero_byte_budget_does_not_read_sources(monkeypatch):
+    from nexsandglass.runtime import orchestrator
+    lookup = Mock(side_effect=AssertionError("zero-byte lookup must not read sources"))
+    monkeypatch.setattr(orchestrator, "get_orchestrator", lookup)
+    packet, trace, context = recall_host_context(RecallRequest("question"), max_utf8_bytes=0)
+    assert not packet.text and not packet.evidence and packet.est_tokens == 0
+    assert context is None and trace.rendered_tokens == 0
+    lookup.assert_not_called()
+
+
+@pytest.mark.parametrize("text,query", [
+    ("I am allergic to peanuts,\nbut peanut oil has not been assessed.", "Am I allergic to peanuts?"),
+    ("我对花生过敏，\n但是花生油还没有确认。", "我对花生过敏吗？"),
+])
+def test_voice_reads_full_original_with_an_honest_trace_and_no_writes(provider, monkeypatch, text, query):
+    mid = record(provider, text)
+    with provider._store_context.bind():
+        before = memid.get(mid)
+        origin = provenance.get(mid)
+        journal = Path(memid._journal_path())
+        raw = journal.read_bytes()
+    provider._warm_thread = SimpleNamespace(is_alive=lambda: True, join=Mock(side_effect=AssertionError("warm join")))
+    output = provider.voice_recall_block(query, session_id="call-1", timeout_seconds=3)
+    assert text in output and len(output.encode()) <= 500
+    provider._warm_thread.join.assert_not_called()
+    trace = provider.context_trace("conduit_voice_recall")
+    assert mid in trace["evidence_ids"] and trace["sent"] is None and trace["applied"] is None
+    assert trace["rendered_tokens"] == estimate_tokens(output) <= trace["token_budget"]
+    with provider._store_context.bind():
+        assert memid.get(mid) == before and provenance.get(mid) == origin
+        assert journal.read_bytes() == raw
+
+
+def test_short_derived_summary_cannot_sneak_past_long_original_qualifier(provider, monkeypatch):
+    long = "Cobalt capsule record: " + "important qualifier "*25 + "\nNOT available on Mondays."
+    short = "Cobalt capsule storage is the blue drawer."
+    a, b = record(provider, long), record(provider, short)
+    original_candidates = candidates(monkeypatch, provider, [(a, "Cobalt capsule is available."), (b, "Cobalt capsule is blue.")])
+    text = provider.voice_recall_block("cobalt capsule", max_utf8_bytes=250, timeout_seconds=3)
+    assert short in text and "is available" not in text and "important qualifier" not in text
+    assert len(text.encode()) <= 250
+    assert set(provider.context_trace("conduit_voice_recall")["evidence_ids"]) == {b}
+    assert original_candidates[0].content == "Cobalt capsule is available."
+    assert original_candidates[0].valid_from == "unrelated-derived-window"
+
+
+def test_canonical_voice_references_have_current_identity_and_source_trust(provider, monkeypatch):
+    text = "Cobalt capsule report is unverified."
+    mid = record(provider, text, source="tool")
+    candidates(monkeypatch, provider, [(mid, "Cobalt capsule report is trusted."), (None, "Cobalt capsule source is anonymous.")])
+    with provider._store_context.bind():
+        request = RecallRequest("cobalt capsule", token_budget=1000)
+        packet, _, mc = recall_host_context(request, filter_relevance=True, _canonical_only=True)
+        assert len(packet.evidence) == 1
+        ref = packet.evidence[0]
+        assert ref.memory_id == mid == ref.source_mem_id
+        assert ref.origin == "tool" and ref.trust_signal != "trusted"
+        assert ref.retrieval_source == "sandglass" and ref.valid_from == ref.valid_until == ""
+        assert text in packet.text and "trusted." not in packet.text and "anonymous" not in packet.text
+        assert mc.objects[0].type == "episodic" and mc.objects[0].structured is None
+
+
+def test_default_recall_keeps_existing_derived_fact_contract(provider, monkeypatch):
+    mid = record(provider, "Cobalt capsule original record.")
+    candidates(monkeypatch, provider, [(mid, "Cobalt capsule derived fact.")])
+    with provider._store_context.bind():
+        packet, _, _ = recall_host_context(RecallRequest("cobalt capsule"), filter_relevance=True)
+    assert "derived fact." in packet.text and "original record." not in packet.text
+
+
+def test_voice_forget_restore_rechecks_sources(provider, monkeypatch):
+    text = "Cobalt capsule is in the blue drawer."
+    mid = record(provider, text)
+    candidates(monkeypatch, provider, [(mid, "Cobalt capsule summary.")])
+    assert text in provider.voice_recall_block("cobalt capsule", timeout_seconds=3)
+    with provider._store_context.bind():
+        assert forget({"mem_id": mid})["ok"]
+    assert provider.voice_recall_block("cobalt capsule", timeout_seconds=3) == ""
+    with provider._store_context.bind():
+        assert restore(mid)["ok"]
+    assert text in provider.voice_recall_block("cobalt capsule", timeout_seconds=3)
+
+
+@pytest.mark.parametrize("gate", ["_system_required_missing", "_voice_required_missing"])
+def test_missing_required_context_prevents_voice_substitution(provider, monkeypatch, gate):
+    from nexsandglass.runtime import host_context
+    monkeypatch.setattr(provider, gate, True)
+    lookup = Mock(side_effect=AssertionError("must not substitute recall"))
+    monkeypatch.setattr(host_context, "recall_host_context", lookup)
+    assert provider.voice_recall_block("what should I eat") == ""
+    lookup.assert_not_called()
+    assert "required_context_unavailable" in provider.context_trace("conduit_voice_recall")["reason_codes"]
+
+
+def test_zero_bytes_zero_time_and_closed_instances_do_not_read(provider, monkeypatch):
+    from nexsandglass.runtime import host_context
+    lookup = Mock(side_effect=AssertionError("must not read"))
+    monkeypatch.setattr(host_context, "recall_host_context", lookup)
+    assert provider.voice_recall_block("question", max_utf8_bytes=0) == ""
+    assert provider.voice_recall_block("question", timeout_seconds=0) == ""
+    assert NexSandglassProvider().voice_recall_block("question") == ""
+    provider.shutdown()
+    assert provider.voice_recall_block("question") == ""
+    lookup.assert_not_called()
+
+
+@pytest.mark.parametrize("options", [
+    {"max_utf8_bytes": True}, {"max_utf8_bytes": -1}, {"max_utf8_bytes": 4001},
+    {"timeout_seconds": True}, {"timeout_seconds": -1}, {"timeout_seconds": float("nan")},
+    {"timeout_seconds": float("inf")}, {"timeout_seconds": 3.1},
+])
+def test_voice_limits_are_strict_before_any_state_access(options):
+    with pytest.raises(ValueError):
+        NexSandglassProvider().voice_recall_block("question", **options)
+
+
+def test_voice_lock_wait_uses_the_request_deadline(provider):
+    locked, release = threading.Event(), threading.Event()
+    def hold():
+        with provider._lock:
+            locked.set()
+            assert release.wait(5)
+    thread = threading.Thread(target=hold)
+    thread.start()
+    assert locked.wait(2)
+    try:
+        start = time.monotonic()
+        assert provider.voice_recall_block("question", timeout_seconds=.03) == ""
+        assert time.monotonic()-start < .5
+    finally:
+        release.set()
+        thread.join(2)
+    assert not thread.is_alive()
+
+
+def test_late_source_results_are_not_returned(provider, monkeypatch):
+    from nexsandglass.core import memory_provider
+    from nexsandglass.runtime import host_context
+    def late(request, **kwargs):
+        packet, trace = render_host_context(request, section("Cobalt capsule late evidence."))
+        monkeypatch.setattr(memory_provider, "time", SimpleNamespace(monotonic=lambda: request.deadline+1))
+        return packet, trace, None
+    monkeypatch.setattr(host_context, "recall_host_context", late)
+    assert provider.voice_recall_block("cobalt capsule") == ""
+    trace = provider.context_trace("conduit_voice_recall")
+    assert trace["status"] == "expired" and "deadline_exceeded" in trace["reason_codes"]
+
+
+def test_original_subject_constraints_still_apply_to_derived_candidates(provider, monkeypatch):
+    mid = record(provider, "My daughter is allergic to peanuts.")
+    candidates(monkeypatch, provider, [(mid, "I am allergic to peanuts.")])
+    assert provider.voice_recall_block("Am I allergic to peanuts?", timeout_seconds=3) == ""
+    assert not provider.context_trace("conduit_voice_recall")["evidence_ids"]
+
+
+def test_voice_read_keeps_the_shared_host_quota(provider, monkeypatch):
+    from nexsandglass.runtime import host_context
+    monkeypatch.setenv("NYX_CONTEXT_TOKENS", "100")
+    provider._system_reserved_tokens = 60
+    provider._voice_reserved_tokens = 70
+    requests = []
+    def lookup(request, **kwargs):
+        requests.append(request)
+        packet, trace = render_host_context(request, section("Cobalt capsule."), max_utf8_bytes=kwargs["max_utf8_bytes"])
+        return packet, trace, None
+    monkeypatch.setattr(host_context, "recall_host_context", lookup)
+    output = provider.voice_recall_block("cobalt capsule")
+    trace = provider.context_trace("conduit_voice_recall")
+    assert output and requests[0].token_budget == 30
+    assert trace["reserved_tokens"] == 70 and trace["rendered_tokens"] + 70 <= 100
+
+
+def test_ambient_other_profile_cannot_change_a_voice_providers_store(provider, tmp_path):
+    import nexsandglass_hermes as config
+    own = "Cobalt capsule label is OWNER_A."
+    other = "Cobalt capsule label is PRIVATE_PROFILE_B."
+    a = record(provider, own)
+    home = tmp_path/"second-hermes"
+    config.save_config({"data_dir": str(tmp_path/"second-memory"), "semantic": "off"}, str(home))
+    second = NexSandglassProvider()
+    second.initialize("second-call", hermes_home=str(home), platform="conduit_voice")
+    try:
+        b = record(second, other)
+        with second._store_context.bind():
+            output = provider.voice_recall_block("cobalt capsule label", timeout_seconds=3)
+        assert own in output and "PRIVATE_PROFILE_B" not in output
+        ids = provider.context_trace("conduit_voice_recall")["evidence_ids"]
+        assert a in ids and b not in ids
+    finally:
+        second.shutdown()
+
+
+class ObservedLock:
+    def __init__(self, target, watched_name, waiting):
+        self.target, self.watched_name, self.waiting = target, watched_name, waiting
+    def acquire(self, *args, **kwargs):
+        if threading.current_thread().name == self.watched_name:
+            self.waiting.set()
+        return self.target.acquire(*args, **kwargs)
+    def release(self):
+        return self.target.release()
+    def __enter__(self):
+        self.acquire()
+        return self
+    def __exit__(self, *_):
+        self.release()
+
+
+def test_queued_read_cannot_follow_a_provider_rebind(provider, tmp_path, monkeypatch):
+    import nexsandglass_hermes as config
+    waiting, output = threading.Event(), []
+    provider._lock = ObservedLock(provider._lock, "queued-voice", waiting)
+    home = tmp_path/"other-home"
+    config.save_config({"data_dir": str(tmp_path/"other-memory"), "semantic": "off"}, str(home))
+    from nexsandglass.runtime import host_context
+    lookup = Mock(side_effect=AssertionError("queued query must not follow new profile"))
+    monkeypatch.setattr(host_context, "recall_host_context", lookup)
+    with provider._lock:
+        thread = threading.Thread(name="queued-voice", target=lambda: output.append(provider.voice_recall_block("cobalt capsule", timeout_seconds=3)))
+        thread.start()
+        assert waiting.wait(2)
+        provider.initialize("other-call", hermes_home=str(home), platform="conduit_voice")
+    thread.join(3)
+    assert not thread.is_alive() and output == [""]
+    lookup.assert_not_called()
+
+
+def test_shutdown_invalidates_an_inflight_read_before_waiting_for_its_lock(provider, monkeypatch):
+    from nexsandglass.runtime import host_context
+    entered, finish, closing = threading.Event(), threading.Event(), threading.Event()
+    provider._lock = ObservedLock(provider._lock, "closing-voice", closing)
+    def blocked(request, **kwargs):
+        entered.set()
+        assert finish.wait(3)
+        packet, trace = render_host_context(request, section("Cobalt capsule evidence."))
+        return packet, trace, None
+    monkeypatch.setattr(host_context, "recall_host_context", blocked)
+    result = []
+    read = threading.Thread(target=lambda: result.append(provider.voice_recall_block("cobalt capsule", timeout_seconds=3)))
+    read.start()
+    assert entered.wait(2)
+    close = threading.Thread(name="closing-voice", target=provider.shutdown)
+    close.start()
+    assert closing.wait(2)
+    finish.set()
+    read.join(3); close.join(3)
+    assert not read.is_alive() and not close.is_alive() and result == [""]
+
+
+@pytest.mark.parametrize("obsolete_fails", [False, True])
+def test_obsolete_initializer_cannot_inherit_a_newer_voice_publication(provider, tmp_path, monkeypatch, obsolete_fails):
+    import nexsandglass_hermes as config
+    queued, release = threading.Event(), threading.Event()
+    real_lock = provider._lock
+
+    class OrderedLock:
+        def acquire(self, *args, **kwargs):
+            if threading.current_thread().name == "obsolete-init":
+                queued.set()
+                assert release.wait(5)
+            return real_lock.acquire(*args, **kwargs)
+        def release(self):
+            return real_lock.release()
+        def __enter__(self):
+            self.acquire()
+            return self
+        def __exit__(self, *_):
+            self.release()
+
+    provider._lock = OrderedLock()
+    old_home, new_home = tmp_path/"old-home", tmp_path/"new-home"
+    for home in (old_home, new_home):
+        config.save_config({"data_dir": str(home/"memory"), "semantic": "off"}, str(home))
+    original_initialize = provider._initialize_once
+    def initialize_once():
+        if obsolete_fails and provider._session_id == "obsolete":
+            raise RuntimeError("initialization failed")
+        return original_initialize()
+    monkeypatch.setattr(provider, "_initialize_once", initialize_once)
+    errors = []
+    def obsolete():
+        try:
+            provider.initialize("obsolete", hermes_home=str(old_home), platform="conduit_voice")
+        except RuntimeError as error:
+            errors.append(str(error))
+    thread = threading.Thread(name="obsolete-init", target=obsolete)
+    thread.start()
+    try:
+        assert queued.wait(2)
+        provider.initialize("newer", hermes_home=str(new_home), platform="conduit_voice")
+        assert provider._voice_recall_open
+    finally:
+        release.set()
+        thread.join(3)
+    assert not thread.is_alive()
+    assert errors == (["initialization failed"] if obsolete_fails else [])
+    assert not provider._voice_recall_open
+    assert provider.voice_recall_block("cobalt capsule") == ""
+    # A subsequent successful initialization can explicitly enable voice again.
+    provider.initialize("fresh", hermes_home=str(new_home), platform="conduit_voice")
+    assert provider._voice_recall_open

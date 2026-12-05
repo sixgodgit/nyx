@@ -17,14 +17,16 @@ NexSandglass MemoryProvider — Hermes Agent 官方记忆提供器接口实现
 from __future__ import annotations
 
 import functools
+from contextvars import ContextVar
 import json
 import logging
+import math
 import os
 import re
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional
 
 from nexsandglass.core import hints as _hints
@@ -102,7 +104,19 @@ _FORGET_MAX = 20
 _PREFETCH_TOKENS_DEFAULT = 600
 _VOICE_CONTEXT_MAX_CHARS = 4000
 _VOICE_READY_TIMEOUT_S = 1.0
+_VOICE_RECALL_MAX_UTF8_BYTES = 4000
+_VOICE_RECALL_MAX_TIMEOUT_S = 3.0
+_VOICE_RECALL_DEADLINE: ContextVar[float | None] = ContextVar("nyx_voice_recall_deadline", default=None)
 _WRITE_CONTEXTS = ("", "primary")
+
+
+def _voice_recall_limits(max_utf8_bytes, timeout_seconds):
+    if type(max_utf8_bytes) is not int or not 0 <= max_utf8_bytes <= _VOICE_RECALL_MAX_UTF8_BYTES:
+        raise ValueError("max_utf8_bytes must be an integer between 0 and 4000")
+    if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds) or not 0 <= timeout_seconds <= _VOICE_RECALL_MAX_TIMEOUT_S):
+        raise ValueError("timeout_seconds must be finite and between 0 and 3")
+    return max_utf8_bytes, float(timeout_seconds)
 
 
 from nexsandglass.core import recording as _recording  # noqa: E402
@@ -357,6 +371,8 @@ class NexSandglassProvider(MemoryProvider):
     _config: dict = {}
     _lock = None
     _initialized = False
+    _voice_recall_open = False
+    _voice_recall_epoch = None
     _turn_count = 0
     _use_facade = False
     _session_id = ""
@@ -1066,6 +1082,67 @@ class NexSandglassProvider(MemoryProvider):
         self._last_view_references = packet.evidence
         return items, objs, len(mc.withheld or []) if mc else 0
 
+    def voice_recall_block(self, query: str, *, session_id: str = "", max_utf8_bytes: int = 500,
+                           timeout_seconds: float = 0.75) -> str:
+        """Optional read-only voice capability; original prefetch stays compatible.
+
+        The UTF-8 cap includes headings/framing, and canonical evidence items
+        remain indivisible. No warm-thread join occurs. The deadline bounds
+        planner waits and drops late output; hosts must also bound their wait
+        on this synchronous call because arbitrary I/O cannot be cancelled.
+        """
+        from nexsandglass.runtime.host_context import recall_host_context
+        from nexsandglass.runtime.presentation import presentation_for
+        cap, _ = _voice_recall_limits(max_utf8_bytes, timeout_seconds)
+        if not isinstance(query, str):
+            raise TypeError("query must be text")
+        if len(query) > 2000:
+            raise ValueError("query is longer than 500 normalized characters")
+        query = " ".join(query.split())
+        if len(query) > 500:
+            raise ValueError("query is longer than 500 normalized characters")
+        deadline = _VOICE_RECALL_DEADLINE.get()
+        # The scoped wrapper establishes the host's deadline before lock wait.
+        if deadline is None:
+            return ""
+        epoch = self._voice_recall_epoch
+        reserved = max(getattr(self, "_system_reserved_tokens", 0),
+                       getattr(self, "_voice_reserved_tokens", 0))
+        budget = min(self._prefetch_budget, max(0, self._context_tokens() - reserved))
+        request = self._context_request("conduit_voice_recall", budget, query=query,
+                                        session_id=session_id, deadline=deadline)
+        reason = None
+        if not self._voice_recall_open:
+            reason = "provider_closed"
+        elif self.unavailable_reason():
+            reason = "provider_unavailable"
+        elif (getattr(self, "_system_required_missing", False)
+              or getattr(self, "_voice_required_missing", False)):
+            reason = "required_context_unavailable"
+        if reason or not cap or not budget or is_trivial_prompt(query) or time.monotonic() >= deadline:
+            packet, trace = self._render_context(request, (), reserved_tokens=reserved,
+                                                max_utf8_bytes=cap, reason_codes=(reason,) if reason else ())
+        else:
+            try:
+                packet, trace, _ = recall_host_context(
+                    request, limit=max(12, budget // 100), heading=MEMORY_HEADER, include_dates=True,
+                    filter_relevance=True, presentation=presentation_for(request.language),
+                    max_utf8_bytes=cap, _canonical_only=True)
+                trace = replace(trace, reserved_tokens=reserved)
+                # Shutdown may have been requested while a source was running.
+                if not self._voice_recall_open or self._voice_recall_epoch is not epoch:
+                    packet, trace = self._render_context(request, (), reserved_tokens=reserved,
+                        max_utf8_bytes=cap, reason_codes=("provider_closed",))
+            except Exception:
+                logger.warning("Nyx voice recall is unavailable")
+                packet, trace = self._render_context(request, (), reserved_tokens=reserved,
+                    max_utf8_bytes=cap, reason_codes=("recall_unavailable",))
+        if time.monotonic() >= deadline:
+            packet, trace = self._render_context(request, (), reserved_tokens=reserved,
+                max_utf8_bytes=cap, deadline_exceeded=True)
+        self._remember_context(packet, trace)
+        return packet.text
+
     def queue_prefetch(self, query: str, *, session_id: str = "") -> None:
         """不预取：召回在 prefetch 里对本轮问题现做（见 prefetch 文档）。"""
         return None
@@ -1208,6 +1285,7 @@ class NexSandglassProvider(MemoryProvider):
         """清理。"""
         self._turn_focus = None
         self._working_turn_session = None
+        self._voice_recall_open = False
         logger.info("NexSandglass MemoryProvider shutdown")
 
     # ═══════ fact_store / fact_feedback ═══════
@@ -1749,7 +1827,7 @@ class NexSandglassProvider(MemoryProvider):
 
 # Hermes 调进来的每个入口都在这个 profile 的设置里运行（core/settings.py）。后台线程用 spawn_context_thread
 # 起，带着同一份上下文；Hermes 的预取 / 同步线程也是。
-_PROFILE_SCOPED = ("is_available", "unavailable_reason", "initialize", "system_prompt_block", "voice_prompt_block", "prefetch", "context_trace",
+_PROFILE_SCOPED = ("is_available", "unavailable_reason", "initialize", "system_prompt_block", "voice_prompt_block", "voice_recall_block", "prefetch", "context_trace",
                    "queue_prefetch", "recall_status", "on_turn_start", "sync_turn", "shutdown", "on_session_end",
                    "on_session_switch", "on_delegation", "get_tool_schemas", "handle_tool_call", "on_memory_write",
                    "on_pre_compress", "get_config_schema", "save_config", "backup_paths", "identity_signature")
@@ -1763,11 +1841,50 @@ def _in_profile_scope(fn):
         lock = self.__dict__.get("_lock")
         if lock is None:
             lock = self._lock = threading.RLock()
-        with lock:
+        epoch = None
+        if fn.__name__ in ("initialize", "shutdown"):
+            # Rebinding/closing invalidates a voice read already in flight.
+            # A unique token also invalidates a read queued before a rebind.
+            epoch = self._voice_recall_epoch = object()
+            self._voice_recall_open = False
+
+        def run():
             bound = getattr(self, "_store_context", None)
             with scope(bound) if bound is not None else nullcontext():
                 with self._settings_scope():
                     return fn(self, *args, **kwargs)
+
+        if fn.__name__ == "voice_recall_block":
+            _, seconds = _voice_recall_limits(kwargs.get("max_utf8_bytes", 500), kwargs.get("timeout_seconds", 0.75))
+            deadline = time.monotonic() + seconds
+            epoch = getattr(self, "_voice_recall_epoch", None)
+            bound = getattr(self, "_store_context", None)
+            if (not getattr(self, "_initialized", False) or not getattr(self, "_voice_recall_open", False)
+                    or bound is None):
+                return ""
+            if not lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+                return ""
+            token = _VOICE_RECALL_DEADLINE.set(deadline)
+            try:
+                if (self._voice_recall_epoch is not epoch or not self._voice_recall_open
+                        or self._store_context is not bound):
+                    return ""
+                return run()
+            finally:
+                _VOICE_RECALL_DEADLINE.reset(token)
+                lock.release()
+        with lock:
+            if fn.__name__ == "initialize":
+                # Another initialize can publish while this request is queued.
+                # An obsolete initializer must not inherit that publication if
+                # it later acquires the lock and changes the bound store.
+                self._voice_recall_open = False
+            result = run()
+            if fn.__name__ == "initialize":
+                self._voice_recall_open = bool(
+                    self._voice_recall_epoch is epoch and getattr(self, "_initialized", False)
+                    and getattr(self, "_store_context", None) is not None)
+            return result
     return wrapper
 
 
