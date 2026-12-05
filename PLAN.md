@@ -54,7 +54,7 @@
 | ID | 交付 | 状态 | 关键验收 |
 | --- | --- | --- | --- |
 | M2-01 | 有界工作记忆与任务状态 | 技术前置限定范围通过；待开发 | 指代、任务切换、未完成事项均有作用域与版本 |
-| M2-02 | 稳定转写预取与宿主能力协商 | Conduit 有界召回内核分支原型已验证；完整宿主与真机验收未完成 | 支持的注入时机可实测；订阅 GPT-Live 限制显式表达 |
+| M2-02 | 稳定转写预取与宿主能力协商 | Conduit 手机 GPT-Live 与 notifier 已合入；Nyx 有界提供方仍在草稿审阅 | 本地 HTTP 和原生模拟器已验证；真机、模型采用及跨厂商验收待完成 |
 | M2-03 | 最新轮次/修订管理、失效与迟到结果淘汰 | 待前置验收 | 场景回放中无跨轮误注入；这是 M1 关联字段之上的新调度能力 |
 | M2-04 | 幂等写入与通话结束归档对账 | 待前置验收 | 转写修订、断线重连、重试和归档不会重复晋升 |
 | M2-05 | 应用确认、主动跟进与长期交互评测 | 待前置验收 | 分开报告生成、发送、应用和模型利用；跟进有去重与冷却 |
@@ -265,3 +265,4 @@ M1 实现分支 `codex/m1-core` 已经 PR #40 合并到 `main`，保留并完成
 - 此记录只证明 Nyx 分支内核和本地 HTTP 链路。客户端审阅、原生 CI、真机、Dashboard 登录、网络传输、ASR 和模型利用率分别验收；发送/应用 trace 保持未知。未完成完整 M2-01 工作记忆或跨厂商统一调度，未升级公开包版本，未部署用户服务器。分支推送、PR 和后续发布状态由交付步骤独立记录。
 
 - 2026-12-04 审阅交付：[Nyx 草稿 PR #47](https://github.com/sixgodgit/nyx/pull/47)、[notifier 草稿 PR #1300](https://github.com/kaishi00/hermes-conduit-notifier/pull/1300)和 [Conduit 客户端 PR #3853](https://github.com/kaishi00/hermes-conduit/pull/3853)均已推送。Nyx Python/Windows 六项 CI 已在 `cb54393` 通过。合入最新上游后的 notifier `0c8f23c` 已通过有界接口专项和真实本地 Hermes HTTP 复验。Conduit 最新审阅提交 `4601750` 的上游 [Xcode CI](https://github.com/kaishi00/hermes-conduit/actions/runs/47360248831) 等待维护者批准，真机和模型利用率尚待测量。三份改动仍在审阅，项目发布记录以正式标签为准。
+- 2026-12-05 交付复核：[Conduit #3936](https://github.com/kaishi00/hermes-conduit/pull/3936) 承接 #3853，[#3944](https://github.com/kaishi00/hermes-conduit/pull/3944) 修复打断时的断句。两项均已合入，Xcode Smoke 和 CI Gate 均通过，官方 [iOS 2.6.0 build 296](https://github.com/kaishi00/hermes-conduit/releases/tag/ios/v2.6.0-build-296) 的标签包含两项合并提交。[notifier #1315](https://github.com/kaishi00/hermes-conduit-notifier/pull/1315) 承接 #1300，随插件 0.232.0 合入。使用 notifier `a531577`（0.237.1）和同一 Hermes 基线复跑，Nyx 草稿的 14 项有界 HTTP 检查和正式版 `v7.26.1` 的既有语音接口集成均通过。Nyx #47 仍是草稿，真机、用户实例和模型利用率待验证。

@@ -11,8 +11,9 @@
 2026-12-03 的 `codex/voice-recall-budget` 分支补充
 [有界语音召回原型](../bounded-voice-recall.md)：提供可选
 `voice_recall_block()`、完整 canonical 原话的 UTF-8 准入，以及锁等待和迟到输出的期限管理，
-供 Conduit 客户端审阅分支使用。该内核能力和真实本地 HTTP 验证不等于完成 M2-01 工作记忆、
-跨厂商调度、客户端发送确认或真机应用验收；既有 `prefetch()` 默认路径继续保持兼容。
+供 Conduit 的有界请求选择使用。既有 `prefetch()` 默认路径兼容。
+2026-12-05，Conduit 手机 GPT-Live 自动召回和 notifier 有界请求已合入，并完成原生模拟器和本地 HTTP 验证。
+当前仍需验证真机和模型采用效果；Nyx 提供方能力随草稿审阅。版本与测试结果见 [PLAN.md](../../PLAN.md)。
 
 | 子任务 | 实施方案 | 验收 |
 | --- | --- | --- |
