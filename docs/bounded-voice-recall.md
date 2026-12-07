@@ -34,6 +34,18 @@ reservations. Missing required context prevents ordinary recall from replacing
 it. A client that adds its own reference wrapper must reserve those bytes
 separately before choosing the Nyx limit.
 
+**Optional adjacent-turn recall**
+
+A scoped client sends `voice_turn` with lowercase UUIDv4 strings for
+`call_id` and `turn_id`, a positive increasing `revision`, and the session
+ID `conduit-voice:<call_id>`. A short supported follow-up can name the
+preceding queued result via `previous_revision`. Nyx checks the same call,
+a different utterance, the exact revision and a single trusted canonical
+source. It rereads the source and fits the entire evidence to the current
+budget. The in-memory cursor retains its source ID for 120 seconds, with a
+maximum of 32 calls per provider. The client rotates the call ID on reconnect
+or consent changes. Requests without these fields retain stateless recall.
+
 **Evidence and isolation**
 
 The voice path admits a full original canonical record as one indivisible unit.

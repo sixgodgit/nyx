@@ -116,6 +116,32 @@ def run(root):
             checks["restore_recalls_original"] = restored.status_code == 200 and quote in restored.json().get("results", "")
             with store.bind():
                 checks["byte_exact_roundtrip_and_same_id"] = journal.read_bytes() == original and memid.get(target)["text"] == quote
+            # A notifier that understands the scoped protocol forwards the exact wire fields.
+            if hasattr(api.memory, "_voice_turn"):
+                from uuid import uuid4
+                call, other_call = str(uuid4()), str(uuid4())
+                def turn_read(call_id, rev, text, previous=None, **extra):
+                    turn = {"call_id": call_id, "turn_id": str(uuid4()), "revision": rev, **extra}
+                    if previous is not None:
+                        turn["previous_revision"] = previous
+                    return client.post(route, json={"query": text, "max_utf8_bytes": 450,
+                                                   "timeout_ms": 750, "voice_turn": turn})
+                def result(response):
+                    assert response.status_code == 200, response.text
+                    return response.json()["results"]
+                checks["scoped_first_turn"] = quote in result(turn_read(call, 1, "我对花生过敏吗？"))
+                checks["other_call_cannot_resume"] = not result(turn_read(other_call, 2, "What was that again?", 1))
+                checks["whole_scoped_followup"] = quote in result(turn_read(call, 2, "What was that again?", 1))
+                checks["late_revision_discarded"] = not result(turn_read(call, 1, query))
+                checks["next_explicit_turn"] = quote in result(turn_read(call, 3, query))
+                checks["unqueued_result_not_reused"] = not result(turn_read(call, 4, "What was that again?"))
+                checks["focus_before_forget"] = quote in result(turn_read(call, 5, query))
+                with store.bind():
+                    assert forget({"mem_id": target})["ok"]
+                checks["forgotten_focus_not_reused"] = not result(turn_read(call, 6, "What was that again?", 5))
+                with store.bind():
+                    assert restore(target)["ok"]
+                checks["malformed_turn_is_rejected"] = turn_read(call, True, query).status_code == 400
         return {"passed": all(checks.values()), "checks": checks,
                 "hermes_commit": subprocess.check_output(["git", "-C", str(hermes), "rev-parse", "HEAD"], text=True).strip(),
                 "conduit_commit": subprocess.check_output(["git", "-C", str(conduit), "rev-parse", "HEAD"], text=True).strip(),

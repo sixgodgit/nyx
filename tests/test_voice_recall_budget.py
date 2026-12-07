@@ -158,6 +158,27 @@ def test_voice_reads_full_original_with_an_honest_trace_and_no_writes(provider, 
         assert journal.read_bytes() == raw
 
 
+@pytest.mark.parametrize("reason", ["expired", "same_utterance", "too_small"])
+def test_scoped_followup_requires_a_current_deliverable_focus(provider, reason):
+    from uuid import uuid4
+    call, first = str(uuid4()), str(uuid4())
+    session = "conduit-voice:" + call
+    text = "I am allergic to peanuts, but peanut oil has not been assessed."
+    record(provider, text)
+    scope = {"call_id": call, "turn_id": first, "revision": 3}
+    assert text in provider.voice_recall_block("Am I allergic to peanuts?", session_id=session,
+                                               voice_turn=scope, timeout_seconds=3)
+    trace = provider.context_trace("conduit_voice_recall")
+    assert (trace["turn_id"], trace["revision"]) == (first, 3)
+    if reason == "expired":
+        provider._voice_cursors[call] = provider._voice_cursors[call]._replace(expires=0)
+    scope.update(previous_revision=3, revision=4)
+    if reason != "same_utterance":
+        scope["turn_id"] = str(uuid4())
+    assert provider.voice_recall_block("What was that again?", session_id=session, voice_turn=scope,
+                                       timeout_seconds=3, max_utf8_bytes=10 if reason == "too_small" else 500) == ""
+
+
 def test_short_derived_summary_cannot_sneak_past_long_original_qualifier(provider, monkeypatch):
     long = "Cobalt capsule record: " + "important qualifier "*25 + "\nNOT available on Mondays."
     short = "Cobalt capsule storage is the blue drawer."
