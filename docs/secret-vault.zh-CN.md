@@ -94,7 +94,7 @@ nyx 是个人记忆，用户一侧的每条消息都算主人说的，保险箱�
 **状态不存在表里，按引用实时计算**：
 - 有尚未被遗忘的记忆提到 `#v3` → 可取回。
 - 只有隔离区里的记忆提到它 → 不能取回。
-- 哪里都没有提到 → 由 `gc()` 删掉（§8）。
+- 未找到可识别的引用 → 清除其他记忆时保留。显式运行 `vault gc` 会清理符合条件的独立导入条目（§8）；查询引用出错时保留该条目。
 
 这样，同一个值出现在两条记忆里时，忘掉其中一条不会影响另一条。
 
@@ -135,7 +135,7 @@ python3 -m nexsandglass.vault list [关键词]      # 编号、类别、末 4 �
 python3 -m nexsandglass.vault show v3           # 把原文打到终端
 python3 -m nexsandglass.vault show v3 --copy    # 放进剪贴板（pbcopy / wl-copy / xclip / xsel / clip.exe，有哪个用哪个），30 秒后清空
 python3 -m nexsandglass.vault delete v3         # 真删
-python3 -m nexsandglass.vault gc                # 删掉来源记忆已不存在的条目
+python3 -m nexsandglass.vault gc                # 删除无引用条目，含独立导入
 python3 -m nexsandglass.vault rekey             # 换主密钥，全部重新加密
 python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录（不含原文）
 ```
@@ -185,7 +185,7 @@ python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录
 
 | 工具 | 返回 | 说明 |
 |---|---|---|
-| `nyx_secret_list(query?)` | 编号、类别、末 4 位、保存日期、上下文、状态（可取回 / 来源在隔离区 / 来源已不存在）、取回次数 | 永远不含原文 |
+| `nyx_secret_list(query?)` | 编号、类别、末 4 位、保存日期、上下文、状态（可取回 / 来源在隔离区 / 未找到关联记忆引用）、取回次数 | 永远不含原文 |
 | `nyx_secret_reveal(id)` | `queued` / `value`（仅 6.3）/ `need_confirm` / `use_cli` / `denied`（附原因）/ `unavailable` | 原文只按 §6 交出 |
 
 开启时，系统提示里加一行（给模型看的，一律英文）：「`#vN` in a memory is a secret-vault entry id. Call nyx_secret_reveal only when the user explicitly asks to see the secret; never guess, reconstruct or repeat it.」
@@ -221,10 +221,10 @@ python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录
 | `nyx_restore` | 又有在世的记忆提到它，可以取回 |
 | 隔离区 `purge`（到期或指定） | 被清掉的那些记忆提到的编号里，哪里都不再被提到的，跟着真删，不需要等待（`drop_unreferenced`） |
 | `forget(mode="purge")` 当场真删 | 同上 |
-| `wipe_free_space()`（每次真删之后） | `gc()` 删掉来源已不存在、且已保存 2 分钟以上的条目（刚收进来、日志还没写到的那几毫秒不算孤儿），然后 VACUUM `vault.db` |
+| `wipe_free_space()`（每次真删之后） | 整理 `vault.db` 空闲页。只有显式运行 `vault gc` 才会全库删除已保存至少 2 分钟且没有可识别引用的条目 |
 | `vault delete v3` | 直接真删。来源记忆里的占位符保留，编号显示为「已删除」 |
 | `scrub --apply --to-vault` | 处理 v7.14.0 之前存下、还没清理过的明文：日志里 `sender == user` 的先收进保险箱，占位符带上编号，其余照旧只隐去。先单独收一遍，之后每一步都只查不收，保证日志和中枢拿到同一个编号（否则两边正文对不上）。不加 `--to-vault` 时行为不变 |
-| `doctor` / `nyx_health` | 新增 `vault` 一项。没开算正常；开了但用不了算失败；来源已真删、却还留在保险箱里的条目也算失败，并提示 `vault gc`。直达方式下还会报告配套插件有没有启用（读 `$HERMES_HOME/config.yaml`） |
+| `doctor` / `nyx_health` | 新增 `vault` 一项。没开算正常；开了但用不了算失败；`orphans` 统计已满宽限期的无引用条目，其中可包含独立导入。直达方式下还会报告配套插件有没有启用（读 `$HERMES_HOME/config.yaml`） |
 
 ## 9. 威胁模型
 

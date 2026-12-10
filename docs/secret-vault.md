@@ -102,7 +102,7 @@ replaced with the numbered placeholder (`secret_vault.redact_revealed`).
 **State is not stored in the table; it is computed from references:**
 - A memory that has not been forgotten mentions `#v3` → revealable.
 - Only memories in the quarantine mention it → not revealable.
-- Nothing mentions it → removed by `gc()` (§8).
+- No recognized reference → an unrelated memory purge preserves the entry. Explicit `vault gc` can delete standalone imports (§8). If the reference lookup fails, GC keeps that entry.
 
 That way, when the same value appears in two memories, forgetting one does not affect the other.
 
@@ -147,7 +147,7 @@ python3 -m nexsandglass.vault list [keyword]    # id, kind, last 4, time, contex
 python3 -m nexsandglass.vault show v3           # print the value to the terminal
 python3 -m nexsandglass.vault show v3 --copy    # to the clipboard (pbcopy / wl-copy / xclip / xsel / clip.exe, whichever exists), cleared after 30 s
 python3 -m nexsandglass.vault delete v3         # purge
-python3 -m nexsandglass.vault gc                # remove entries whose source memories no longer exist
+python3 -m nexsandglass.vault gc                # delete unreferenced entries, including standalone imports
 python3 -m nexsandglass.vault rekey             # new master key, re-encrypt everything
 python3 -m nexsandglass.vault audit             # recent reveals / deletions (without values)
 ```
@@ -203,7 +203,7 @@ The two tools only appear in the tool list when `NYX_VAULT=on`, so not everyone 
 
 | Tool | Returns | Notes |
 |---|---|---|
-| `nyx_secret_list(query?)` | id, kind, last 4, date saved, context, state (revealable / source in quarantine / source gone), reveal count | Never the value |
+| `nyx_secret_list(query?)` | id, kind, last 4, date saved, context, state (revealable / source in quarantine / no matching reference), reveal count | Never the value |
 | `nyx_secret_reveal(id)` | `queued` / `value` (6.3 only) / `need_confirm` / `use_cli` / `denied` (with the reason) / `unavailable` | The value only leaves as described in §6 |
 
 When on, the system prompt gets one line: "`#vN` in a memory is a secret-vault entry id. Call nyx_secret_reveal only when
@@ -240,10 +240,10 @@ the user explicitly asks to see the secret; never guess, reconstruct or repeat i
 | `nyx_restore` | A live memory mentions it again; revealable |
 | Quarantine `purge` (due, or explicit) | Of the ids mentioned by the purged memories, those no longer mentioned anywhere are purged too, without waiting (`drop_unreferenced`) |
 | `forget(mode="purge")`, immediate purge | Same as above |
-| `wipe_free_space()` (after every purge) | `gc()` removes entries whose source no longer exists and which were saved more than 2 minutes ago (the few milliseconds before the journal write do not count as orphaned), then VACUUMs `vault.db` |
+| `wipe_free_space()` (after every purge) | Compacts free pages in `vault.db` after targeted deletion. Only explicit `vault gc` sweeps entries with no recognized reference and an age of at least two minutes |
 | `vault delete v3` | Purged directly. Placeholders in the source memories stay; the id shows as "deleted" |
 | `scrub --apply --to-vault` | Handles plaintext stored before v7.14.0 that was never cleaned: journal entries with `sender == user` go into the vault first and their placeholders get ids; everything else is only hidden as before. Collection happens in one separate pass, and every later step only looks up, so the journal and the hub get the same id (otherwise their texts would not match). Without `--to-vault` nothing changes |
-| `doctor` / `nyx_health` | New `vault` item. Off is fine; on but unusable is a failure; entries whose source was purged but which are still in the vault are a failure too, with a hint to run `vault gc`. With direct reveal it also reports whether the companion plugin is enabled (reads `$HERMES_HOME/config.yaml`) |
+| `doctor` / `nyx_health` | New `vault` item. Off is fine; on but unusable is a failure; unreferenced entries old enough for explicit GC are counted in `orphans`, including standalone imports. With direct reveal it also reports whether the companion plugin is enabled (reads `$HERMES_HOME/config.yaml`) |
 
 ## 9. Threat model
 

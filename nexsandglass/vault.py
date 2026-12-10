@@ -6,7 +6,7 @@ python3 -m nexsandglass.vault —— 密钥保险箱的命令行（v7.15.0）
     python3 -m nexsandglass.vault show v3         # 原文打到终端（不经过任何模型、聊天平台、会话记录）
     python3 -m nexsandglass.vault show v3 --copy  # 放进剪贴板，30 秒后清空
     python3 -m nexsandglass.vault delete v3       # 真删
-    python3 -m nexsandglass.vault gc              # 删掉来源记忆已被真删的条目
+    python3 -m nexsandglass.vault gc              # 删除无引用条目（含独立导入）
     python3 -m nexsandglass.vault rekey           # 换主密钥，全部重新加密
     python3 -m nexsandglass.vault audit           # 最近的取回 / 删除记录（不含原文）
 
@@ -73,8 +73,8 @@ def cmd_status(args) -> int:
                 f"  主密钥：{st['key']}" + (f"（权限 {mode}）" if mode else "")
                 + " —— 换机器时要一起带走，最好另存一份进密码管理器"))
     if "entries" in st:
-        print(t(f"  entries {st['entries']} · source quarantined {st.get('held', 0)} · source gone {st.get('orphans', 0)}",
-                f"  条目 {st['entries']} · 来源在隔离区 {st.get('held', 0)} · 来源已不存在 {st.get('orphans', 0)}"))
+        print(t(f"  entries {st['entries']} · source quarantined {st.get('held', 0)} · unreferenced {st.get('orphans', 0)}",
+                f"  条目 {st['entries']} · 来源在隔离区 {st.get('held', 0)} · 无引用 {st.get('orphans', 0)}"))
     if st.get("hermes_plugin"):
         print(t(f"  companion plugin nyx-reveal: {st['hermes_plugin']}", f"  配套插件 nyx-reveal：{st['hermes_plugin']}"))
     return 0
@@ -154,8 +154,8 @@ def cmd_delete(args) -> int:
 def cmd_gc(args) -> int:
     gone = _vault().gc()
     ids = ', '.join(f'v{i}' for i in gone)
-    print(t(f"Deleted {len(gone)} entries whose source memory is gone" + (f": {ids}" if gone else ""),
-            f"删掉 {len(gone)} 条来源记忆已不存在的条目" + (f"：{ids}" if gone else "")))
+    print(t(f"Deleted {len(gone)} unreferenced entries (including standalone imports)" + (f": {ids}" if gone else ""),
+            f"删掉 {len(gone)} 条无引用条目（含独立导入）" + (f"：{ids}" if gone else "")))
     return 0
 
 
@@ -204,7 +204,7 @@ def main(argv=None) -> int:
     p.add_argument("ids", nargs="+")
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_delete)
-    sub.add_parser("gc", help=t("delete entries whose source memory is gone", "删掉来源记忆已不存在的条目")).set_defaults(fn=cmd_gc)
+    sub.add_parser("gc", help=t("delete unreferenced entries (including standalone imports)", "删掉无引用条目（含独立导入）")).set_defaults(fn=cmd_gc)
     sub.add_parser("rekey", help=t("replace the master key", "换主密钥")).set_defaults(fn=cmd_rekey)
     p = sub.add_parser("audit", help=t("recent reveals and deletions", "最近的取回 / 删除记录"))
     p.add_argument("-n", type=int, default=30)

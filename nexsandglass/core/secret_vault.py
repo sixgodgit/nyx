@@ -10,7 +10,7 @@ NYX_VAULT=on 时原文不丢：加密存进 vault.db，占位符带编号 `[已�
     或 NYX_VAULT_KEY；也可以放系统钥匙串（NYX_VAULT_BACKEND=keyring）。没有可用的后端就按 off 处理，**没有明文后备**
   - 去重：同一个值再贴一次还是同一个编号（带密钥的 HMAC，拿着 vault.db 离线猜不了短密码）
   - 编号自增、删掉不复用：旧记忆里的 #v3 永远不会指向另一把密钥
-  - 状态按引用算：有没被遗忘的记忆提到 #v3 → 可取回；只在隔离区里 → 不能取回；哪里都没有 → 真删之后由 gc() 删掉
+  - 状态按引用算：有没被遗忘的记忆提到 #v3 → 可取回；只在隔离区里 → 不能取回；独立导入可能没有引用；只有显式 gc() 才全库清理无引用条目
 
 取回时的闸门（明确请求、人工确认）在 memory_provider；这里提供它们要用的状态：审计与频率、确认码、
 直达取回的待发句柄（由配套的 Hermes 插件 nexsandglass_hermes_reveal 在回复发出前换成原文）。
@@ -443,7 +443,7 @@ def _refs(vid: int) -> str:
 def _state_label(state: str) -> str:
     return {"live": t("available", "可取回"),
             "held": t("source memory is in quarantine (restore it first)", "来源记忆在隔离区（还原后才能取回）"),
-            "none": t("source memory no longer exists", "来源记忆已不存在")}[state]
+            "none": t("no matching memory reference", "未找到关联记忆引用")}[state]
 
 
 @dataclass
@@ -596,13 +596,12 @@ def drop_unreferenced(vids: List[int]) -> List[int]:
 
 
 def gc(min_age: int = GC_MIN_AGE) -> List[int]:
-    """删掉没有任何记忆（含隔离区）再提到的条目 —— 来源记忆被真删之后跟着真删。"""
+    """显式全库清理：删除已满宽限期且查不到引用的条目，包括独立导入的条目。"""
     if not os.path.exists(db_path()):
         return []
     cutoff = (datetime.now() - timedelta(seconds=min_age)).isoformat(timespec="seconds")
-    gone = [e.id for e in entries() if e.state == "none" and e.created_at <= cutoff]
-    delete(gone)
-    return gone
+    candidates = [e.id for e in entries(with_state=False) if e.created_at <= cutoff]
+    return drop_unreferenced(candidates)
 
 
 def wipe() -> Optional[str]:
@@ -664,7 +663,7 @@ def _hermes_plugin_enabled() -> Optional[bool]:
 
 
 def health() -> dict:
-    """doctor / nyx_health 的一项。没开 = ok；开了但用不了、或有该删没删的孤儿 = 不 ok。"""
+    """报告保险箱可用性和引用计数；独立导入的条目可以没有引用。"""
     if level() != "on":
         return {"ok": True, "state": "off"}
     why = unavailable_reason()
@@ -678,10 +677,6 @@ def health() -> dict:
     cutoff = (datetime.now() - timedelta(seconds=GC_MIN_AGE)).isoformat(timespec="seconds")
     stale = [e.id for e in es if e.state == "none" and e.created_at <= cutoff]
     out.update(entries=len(es), held=sum(1 for e in es if e.state == "held"), orphans=len(stale))
-    if stale:
-        from nexsandglass.core import hints
-        out.update(ok=False, problems=[t(f"{len(stale)} entries outlived their erased source memories: {hints.cmd('vault', 'gc')}",
-                                              f"{len(stale)} 条的来源记忆已被真删，保险箱里还留着：{hints.cmd('vault', 'gc')}")])
     if out["reveal"] == "direct":
         out["hermes_plugin"] = {True: t("enabled", "已启用"),
                                 False: t("not enabled (hermes plugins enable nyx-reveal)", "没启用（hermes plugins enable nyx-reveal）"),
