@@ -98,6 +98,7 @@ class RecallRequest:
     request_id: str = field(default_factory=lambda: uuid4().hex)
     deadline: float | None = None
     language: LanguageContext | None = None
+    working_version: str | None = None
 
     def __post_init__(self):
         _language_context(self.language)
@@ -109,7 +110,7 @@ class RecallRequest:
             value = getattr(self, name)
             if type(value) is not int or not 0 <= value <= 2**31 - 1:
                 raise ValueError(f"{name} must be a nonnegative 32-bit integer")
-        for name in ("session_id", "turn_id", "task_id", "scene_id", "channel", "request_id"):
+        for name in ("session_id", "turn_id", "task_id", "scene_id", "channel", "request_id", "working_version"):
             _identifier(name, getattr(self, name), optional=name not in ("channel", "request_id"))
         if self.deadline is not None:
             if (isinstance(self.deadline, bool) or not isinstance(self.deadline, Real)
@@ -157,11 +158,12 @@ class ContextPacket:
     deadline_exceeded: bool = False
     reason_codes: tuple[str, ...] = ()
     language: LanguageContext | None = None
+    working_version: str | None = None
     schema_version: int = field(default=1, init=False)
 
     def __post_init__(self):
         _language_context(self.language)
-        for name in ("session_id", "turn_id", "task_id", "scene_id", "channel", "request_id"):
+        for name in ("session_id", "turn_id", "task_id", "scene_id", "channel", "request_id", "working_version"):
             _identifier(name, getattr(self, name), optional=name not in ("channel", "request_id"))
         if self.status not in ("ready", "empty", "partial", "expired", "error"):
             raise ValueError("invalid packet status")
@@ -190,7 +192,8 @@ class ContextPacket:
         """Correlation only: the caller supplies its latest request/revision."""
         return isinstance(request, RecallRequest) and self.language == request.language and all(
             getattr(self, name) == getattr(request, name) for name in (
-                "request_id", "session_id", "turn_id", "revision", "task_id", "scene_id", "channel", "token_budget"))
+                "request_id", "session_id", "turn_id", "revision", "task_id", "scene_id", "channel", "token_budget",
+                "working_version"))
 
     def can_apply_to(self, request: RecallRequest) -> bool:
         """Check correlation, stage and deadline; not a storage-freshness check.
@@ -209,11 +212,14 @@ class ContextPacket:
         if self.language is None:
             # Preserve the original export shape for callers that opt out.
             result.pop("language")
+        if self.working_version is None:
+            result.pop("working_version")
         return result
 
 
 def packet_for(request: RecallRequest, **payload) -> ContextPacket:
     """Copy correlation fields consistently, without copying request contents."""
     metadata = {name: getattr(request, name) for name in (
-        "request_id", "session_id", "turn_id", "revision", "task_id", "scene_id", "channel", "language")}
+        "request_id", "session_id", "turn_id", "revision", "task_id", "scene_id", "channel", "language",
+        "working_version")}
     return ContextPacket(**metadata, token_budget=request.token_budget, **payload)

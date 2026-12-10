@@ -1,12 +1,12 @@
 **M2：连续交互实施方案**
 
-进度以 [PLAN.md](../../PLAN.md) 为准；当前仅规划。计划分支：`codex/m2-continuous-interaction`。执行前置：M1 与 LANG 共同验收。LANG-06 的文本/启动路径技术前置已[限定范围通过](../language-acceptance.md)并经 PR #45 合入 main，下一开发项为 M2-01；这不等于真机语音与模型利用率验收。
+进度以 [PLAN.md](../../PLAN.md) 为准。M2-01 已在 `codex/m2-continuous-interaction` 开发有界工作记忆。M1 和 LANG-06 的文本/启动路径技术前置已随 7.26.1 发布。真机语音和模型利用率单独验收。 [语言验收](../language-acceptance.md)
 
 目标：让相关记忆在宿主支持的时机自动进入当前任务/对话，并验证它实际被应用。
 
 2026-11-26 已补充 [跨厂商实时语音接入调查与方案](m2-voice-memory.md)：核对当前手机、桌面与插件源码，
 区分开场记忆、模型工具调用、自动转写调度与生成前闸门。现有插件相关测试 297 项通过；
-新增统一调度器尚未实现，用户实际部署及真机语音效果未据此验证，不改变本阶段的前置与进度。
+随后手机 GPT-Live 自动召回及断句修复已随 iOS build 296 发布。跨厂商统一调度、Watch 和桌面逐轮召回以及实机应用仍待验收。 [iOS 2.6.0 build 296](https://github.com/kaishi00/hermes-conduit/releases/tag/ios/v2.6.0-build-296)
 
 | 子任务 | 实施方案 | 验收 |
 | --- | --- | --- |
@@ -15,6 +15,50 @@
 | M2-03 | 维护最新 session/turn/revision，处理取消、场景变化和遗忘失效 | 迟到结果与旧修订不跨轮应用；不把 M1 的关联检查称作自动调度 |
 | M2-04 | 最终转写、修订、重试、断线和通话结束归档共享幂等身份 | 原始输入可审计，多次投递不导致重复晋升，归档能对账 |
 | M2-05 | 记录生成/发送/应用确认，跟进策略有偏好、去重及冷却 | 回答引用正确证据，误跟进与无关注入可量化；不推断未观测到的模型利用 |
+
+**M2-01 宿主契约**
+
+`WorkingMemory` 由可信的进程内宿主使用一个已授权的 `StoreContext` 和会话 ID 创建。每个实例保留一个活跃任务，其状态包括任务 ID、场景与场景版本、一个指代焦点、最多 16 个待办来源和最近 32 个已发送的有源证据 ID。宿主负责确定任务和焦点；焦点可用前一轮 `ContextPacket.evidence` 中的 `source_mem_id`。Nyx 继续通过原有指代规则、语言路由和预算做召回。
+
+```python
+from nexsandglass.runtime import RecallRequest, WorkingMemory, recall_request
+
+# store is the authorized StoreContext. canonical_id refers to a trusted record.
+work = WorkingMemory(store, "session-1")
+task = work.activate("find-keys", scene_id="kitchen", scene_version=2, focus_id=canonical_id)
+request = RecallRequest(
+    "它放在哪儿？",
+    session_id="session-1",
+    task_id=task.task_id,
+    scene_id=task.scene_id,
+    working_version=task.version,
+    turn_id="turn-4",
+    token_budget=600,
+)
+packet = recall_request(request, working_memory=work)
+if work.can_send(request, packet):
+    send(packet.text)
+    work.record_sent(request, packet)
+```
+
+- 真实宿主在发送前传入自己最新的请求。`record_sent` 由传输成功后的宿主调用，表示发送记录。模型是否采用仍由后续验收单独测量。
+- 焦点和待办使用当前档案中的 canonical ID。已遗忘、缺失或不可信的焦点和待办不会进入工作上下文。最长 1000 字符的完整焦点可供查询扩展；过长时返回 `working_focus_unavailable`。工作模式由当前任务生成查询上下文，请求应省略 `context`。
+- 切换任务、更新场景、恢复旧任务均调用 `activate()`，生成新的工作版本。旧请求和等待中的结果随版本失效。`finish_task(version)` 仅清除相应任务，`close()` 结束本地会话。重启后宿主可以从可信来源重放任务输入，重新核对来源并生成新版本。工作状态及发送记录仅驻留内存，历史回放不重新发送旧证据。
+- `pending_evidence()` 提供与当前任务绑定的待办来源引用，呈现仍需要宿主按适用时机和预算决定。显式任务状态仍由宿主维护。
+
+**Hermes 相邻轮次接入**
+
+Hermes 的 `on_turn_start` 和 `prefetch` 已接入一轮指代续接。上一轮最终渲染结果只有一条可信、能定位到原始记录的检索证据时，Nyx 将来源 ID 作为临时焦点。例如上一轮问「我提过备用铜钥匙吗？」，同一说话人下一轮问「它放在哪儿？」或 “Where is it now?”，Nyx 重新读取该条完整原话，附上原日期，按本轮预算渲染。它提供上次记录的观察，当前物理位置仍需新证据确认。
+
+目前仅识别有限的完整中英文追问。其他问法、不同说话人、间隔多轮或来源不唯一时沿用普通召回。启用主人名单或宿主提供作者信息时，续接要求可核对的作者 ID；无作者信息且未配置名单的档案沿用 Hermes 单用户约定。焦点限用一次，档案重绑、会话结束、回退或切换会清除它。Hermes 返回的是生成好的上下文，模型实际采用仍待通话或对话评测。
+
+**GPT-Live 通话内续接（配套分支）**
+
+手机端为每次连接生成随机通话 ID，为每句用户转写分配轮次 ID 和递增修订号。只有上一句的完整记忆成功进入当前连接的发送队列时，客户端才发送上一修订号。notifier 在当前档案下将这些字段传给支持该参数的提供方。旧客户端和旧提供方仍可逐轮检索。
+
+Nyx 仅在上次返回一条可信原始记录时保留其 ID。相邻追问如 “What was that again?” 会重新核对来源与字节预算。不同通话、同一句改口、旧修订、已遗忘来源或缺少入队标记都会使这次指代续接返回空。每个提供方最多保留 32 个通话条目，焦点有效期为 120 秒。
+
+本地验证覆盖真实 HTTP 路由与提供方，以及客户端协调器的入队、挂断和重连。下一步用 iPhone 的 ChatGPT 订阅通话分别记录转写定稿、请求返回、客户端入队与回答是否保留原始限定条件，区分首句与后续轮次。
 
 ChatGPT 订阅 GPT-Live 与公开 Realtime API 分开建能力矩阵。无法暂停回答时明确采用追加、下一轮生效或澄清策略，不能承诺每次回答前召回完成。临时 ASR delta 留在短期状态；稳定修订按明确规则落盘。
 

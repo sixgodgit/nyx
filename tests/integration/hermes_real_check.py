@@ -83,6 +83,26 @@ report["recall_indicator"] = mm.describe_recall()
 assert "Nyx" in report["recall_indicator"]
 assert "花生" in mm.prefetch_all("晚饭吃花生米可以吗", session_id="sess-1")
 
+# Drive adjacent user turns through Hermes' real provider dispatcher.
+key_fact = "我的备用铜钥匙放在玄关的青瓷碗里。"
+mm.sync_all(key_fact, "", session_id="sess-1", turn_author=owner)
+assert mm.flush_pending(timeout=60)
+
+def ask(turn, question, speaker=owner):
+    mm.on_turn_start(turn, question, author_id=speaker["id"], author_name=speaker["name"])
+    return mm.prefetch_all(question, session_id="sess-1")
+
+for turn, followup in ((2, "Where is it now?"), (4, "它放在哪儿？")):
+    assert key_fact in ask(turn, "我提过备用铜钥匙吗？")
+    assert key_fact in ask(turn + 1, followup)
+    assert prov.context_trace("hermes_prefetch")["sent"] is None
+
+assert key_fact in ask(6, "我提过备用铜钥匙吗？")
+assert key_fact not in ask(7, "Where is it now?", guest)
+assert key_fact in ask(8, "我提过备用铜钥匙吗？")
+assert key_fact not in ask(10, "Where is it now?")
+report["working_focus"] = "English and Chinese adjacent turns, guest and skipped turn checked"
+
 names = {s["name"] for s in mm.get_all_tool_schemas()}
 assert {"nyx_belief", "nyx_forget", "nyx_restore", "nyx_quarantine", "sandglass_search"} <= names
 report["tools"] = sorted(names)

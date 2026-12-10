@@ -123,10 +123,11 @@ only by typed calls. Hermes prefetch and voice startup remain on their existing
 paths. In particular, voice startup still reads the dedicated profile/follow-up
 capability rather than generic query recall.
 
-Subsequent increments will unify final host rendering budgets, adopt this
-contract in host adapters, introduce explicit `StoreContext`, and implement
-working-memory revision/invalidation scheduling. Transaction-ledger migration,
-world-state modeling and action learning are separate milestones.
+An in-process host can opt into M2-01 with
+`recall_request(request, working_memory=work)`. In this mode, `working_version`
+ties the packet to a host-owned task snapshot. Check `work.can_send()` with
+the latest request before transport. Requests that omit `working_version`
+retain the original packet export shape. See the [M2 host contract](plans/m2-continuous-interaction.md#m2-01-宿主契约).
 
 M1-02 now adds [shared final-context composition](context-composition.md) and
 adopts it in MemoryBundle and the Hermes per-turn packing helpers. Host-wide
