@@ -408,9 +408,9 @@ def wipe_free_space() -> dict:
         if os.path.exists(path):
             out[os.path.basename(path)] = sqlite_open.vacuum(path) or "ok"
     try:
-        from nexsandglass.core import secret_vault       # v7.15.0：来源记忆都没了的密钥条目也删掉
+        from nexsandglass.core import secret_vault
         if os.path.exists(secret_vault.db_path()):
-            secret_vault.gc()
+            # The purge caller already processed its source IDs. Compact the file only.
             out[secret_vault.DB_NAME] = secret_vault.wipe() or "ok"
     except Exception as e:
         out["vault"] = str(e)

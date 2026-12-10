@@ -370,6 +370,43 @@ def test_forget_restore_purge(vault, env, monkeypatch, approval):  # noqa: F811
     assert memid.health()["checks"]["vault"]["ok"]
 
 
+@pytest.mark.parametrize("path", ["quarantine", "immediate", "automatic"])
+def test_memory_purge_preserves_unrelated_standalone_imports(vault, env, monkeypatch, tmp_path, path):
+    import sqlite3
+    from nexsandglass.core import erasure, memid, quarantine
+
+    _, linked = _setup(env, vault, monkeypatch)
+    mid = memid.get_conn().execute("SELECT mem_id FROM memories WHERE text LIKE ?",
+                                   (f"%#v{linked}]%",)).fetchone()[0]
+    imports = {vault.put("password", "test import", f"fixture-{i}"): f"fixture-{i}" for i in range(28)}
+    assert len(imports) == 28 and None not in imports
+    with sqlite3.connect(vault.db_path()) as db:
+        db.execute("UPDATE secrets SET created_at='2000-01-01T00:00:00'")
+
+    if path == "immediate":
+        report = erasure.forget({"mem_id": mid}, apply=True, mode="purge")
+    else:
+        assert erasure.forget({"mem_id": mid}, apply=True)["ok"]
+        if path == "automatic":
+            from nexsandglass.core import autopurge
+            monkeypatch.setattr(autopurge, "_path", lambda: str(tmp_path / "auto_purge.json"))
+            with memid.get_conn() as db:
+                db.execute("UPDATE quarantine SET purge_after='2000-01-01' WHERE mem_id=?", (mid,))
+            report = autopurge.run_if_due()
+            assert report["purged"] == 1
+        else:
+            report = quarantine.purge([mid], apply=True)
+    assert report["ok"]
+    if path != "automatic":
+        assert report["vault_deleted"] == [f"v{linked}"]
+        assert report["disk"][vault.DB_NAME] == "ok"
+    assert {e.id for e in vault.entries()} == set(imports)
+    assert all(vault.get(vid) == value for vid, value in imports.items())
+    health = vault.health()
+    assert health["ok"] and health["orphans"] == len(imports)
+    assert {row["vid"] for row in vault.audit_rows(100) if row["action"] == "delete"} == {linked}
+
+
 def test_shared_secret_survives_forgetting_one_copy(vault, env):  # noqa: F811
     from nexsandglass.core import erasure, memid
     p = _provider()
