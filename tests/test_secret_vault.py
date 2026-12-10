@@ -407,6 +407,23 @@ def test_memory_purge_preserves_unrelated_standalone_imports(vault, env, monkeyp
     assert {row["vid"] for row in vault.audit_rows(100) if row["action"] == "delete"} == {linked}
 
 
+def test_explicit_vault_gc_preserves_entry_when_reference_lookup_fails(vault, monkeypatch):
+    import sqlite3
+
+    unknown = vault.put("password", "lookup fails", "unreadable-reference-fixture")
+    standalone = vault.put("password", "standalone", "unreferenced-fixture")
+    refs = vault._refs
+
+    def read_refs(vid):
+        if vid == unknown:
+            raise sqlite3.OperationalError("reference store unavailable")
+        return refs(vid)
+
+    monkeypatch.setattr(vault, "_refs", read_refs)
+    assert vault.gc(min_age=0) == [standalone]
+    assert vault.get(unknown) == "unreadable-reference-fixture"
+
+
 def test_shared_secret_survives_forgetting_one_copy(vault, env):  # noqa: F811
     from nexsandglass.core import erasure, memid
     p = _provider()

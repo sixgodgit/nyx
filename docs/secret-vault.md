@@ -102,7 +102,7 @@ replaced with the numbered placeholder (`secret_vault.redact_revealed`).
 **State is not stored in the table; it is computed from references:**
 - A memory that has not been forgotten mentions `#v3` → revealable.
 - Only memories in the quarantine mention it → not revealable.
-- No recognized reference → an unrelated memory purge preserves the entry. Explicit `vault gc` can delete standalone imports (§8).
+- No recognized reference → an unrelated memory purge preserves the entry. Explicit `vault gc` can delete standalone imports (§8). If the reference lookup fails, GC keeps that entry.
 
 That way, when the same value appears in two memories, forgetting one does not affect the other.
 

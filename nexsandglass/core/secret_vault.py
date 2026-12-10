@@ -600,9 +600,8 @@ def gc(min_age: int = GC_MIN_AGE) -> List[int]:
     if not os.path.exists(db_path()):
         return []
     cutoff = (datetime.now() - timedelta(seconds=min_age)).isoformat(timespec="seconds")
-    gone = [e.id for e in entries() if e.state == "none" and e.created_at <= cutoff]
-    delete(gone)
-    return gone
+    candidates = [e.id for e in entries(with_state=False) if e.created_at <= cutoff]
+    return drop_unreferenced(candidates)
 
 
 def wipe() -> Optional[str]:
