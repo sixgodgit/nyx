@@ -1,9 +1,8 @@
-**Bounded voice recall — branch prototype**
+**Bounded voice recall**
 
-This optional provider capability gives a voice client a small, read-only memory
-block. It is an additive prototype for the Conduit GPT-Live review branch; it
-does not complete M2, deploy a server, or prove that a voice model used memory.
-Existing `prefetch()` callers keep their previous behavior and budgets.
+Nyx 7.27.0 adds this optional, read-only capability for a voice client. Scoped
+GPT-Live follow-ups are supported by Conduit iOS 2.7.0 build 299 or newer and
+notifier 0.243.0 or newer. Model use and timing require live-call validation.
 
 ```python
 block = provider.voice_recall_block(

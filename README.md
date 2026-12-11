@@ -19,9 +19,9 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.26.1](https://github.com/sixgodgit/nyx/releases/tag/v7.26.1).**
-> Stricter subject and qualification filtering, including derived facts, plus scoped LANG-06 joint
-> acceptance. Includes the 7.26 bilingual adapters and Windows forgetting fixes. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
+> **Current release: [7.27.0](https://github.com/sixgodgit/nyx/releases/tag/v7.27.0).**
+> Adds scoped working memory for Hermes and GPT-Live follow-ups and preserves unrelated
+> vault entries during memory purge. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
 
 <a id="quick-start"></a>
 
@@ -125,8 +125,9 @@ Generated context has a content-free trace. Delivery and model use remain unknow
 Nyx can provide trusted profile facts and due follow-ups through `voice_prompt_block()` and a compatible
 Conduit notifier. Select Nyx as the Hermes memory provider and enable the client's memory-sharing option.
 
-Voice-startup facts, an explicit historical lookup and automatic recall on every utterance are different capabilities.
-The current release supports the existing startup path; **automatic per-utterance realtime recall remains planned**.
+With Conduit iOS 2.7.0 build 299 or newer and notifier 0.243.0 or newer, GPT-Live can
+recall a trusted memory from the preceding turn in the same call. The client must have queued
+the previous memory result. Enable Hermes memory in Conduit and select Nyx in Hermes.
 [Voice setup](https://github.com/sixgodgit/nyx/blob/main/docs/conduit-voice.md)
 · [Provider/client capability matrix](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-voice-memory.md).
 
@@ -234,9 +235,9 @@ known misses and bounded language regressions.
 - **Host-dependent behavior.** Generating context does not prove the agent received it, used it, followed an answer-language hint or made a good follow-up.
 - **Long-context limits.** Multi-hop, summarization and event-ordering remain documented weak spots. Déjà Vu familiarity can produce false positives as history grows.
 
-M1 foundations and LANG-00–05 were released in earlier versions. 7.26.1 includes the fixes and
-[scoped LANG-06 acceptance](docs/language-acceptance.md). M2 task memory comes next; live speech,
-model utilization and later embodied-memory stages require their own validation.
+M1 and the [scoped LANG-06 validation](docs/language-acceptance.md) shipped in earlier
+versions. 7.27.0 adds M2 working memory and adjacent-turn GPT-Live recall. Device timing and
+model use still require live-call validation.
 [Roadmap and evidence](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
 · [Detailed limitations](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#known-limitations).
 

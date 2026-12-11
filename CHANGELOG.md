@@ -5,6 +5,21 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.27.0 (2026-12-11) — Scoped working memory and safe vault purging
+
+- Adds bounded working memory for an active session and task. Hermes can resolve a supported short follow-up
+  against the preceding turn's single trusted source. Task changes, session changes and stale revisions invalidate old context.
+- Adds bounded voice recall for Conduit. It keeps whole canonical evidence within the byte and time limits.
+  Compatible GPT-Live clients can pass a call ID and the revision they queued so the next utterance can recall
+  that source. This includes supported Chinese and English follow-ups.
+- Fixes automatic and manual memory purge deleting unrelated credentials in the vault. Purge only considers
+  vault entries referenced by the erased memories. Explicit vault GC retains an entry when its reference lookup fails.
+- Verified with local Hermes/notifier HTTP integration and regression tests for all three memory purge paths.
+  iPhone timing and whether the model uses the recalled facts in real calls still need device validation.
+
+See [voice compatibility and budgets](https://github.com/sixgodgit/nyx/blob/v7.27.0/docs/bounded-voice-recall.md) and
+[vault lifecycle](https://github.com/sixgodgit/nyx/blob/v7.27.0/docs/secret-vault.md).
+
 ### v7.26.1 (2026-12-01) — Subject-safe final context and scoped LANG-06 acceptance
 
 - Final-context relevance filtering now checks known subject, concept and qualification conflicts before lexical,

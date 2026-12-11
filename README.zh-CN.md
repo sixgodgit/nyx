@@ -19,8 +19,8 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 它保留带来源的记录，按需找回有日期的证据，并追踪事实和偏好的变化。
 默认安装**零运行时依赖**，记录记忆不需要大模型或 API key。
 
-> **当前版本：[7.26.1](https://github.com/sixgodgit/nyx/releases/tag/v7.26.1)。**
-> 修复主体、限定条件与派生事实的误召回，完成 LANG-06 限定范围共同验收；包含 7.26 的中英文适配与 Windows 遗忘修复。
+> **当前版本：[7.27.0](https://github.com/sixgodgit/nyx/releases/tag/v7.27.0)。**
+> 新增 Hermes 工作记忆和 GPT-Live 通话内续接，修复清除记忆时误删无关保险箱条目的问题。
 > [查看完整更新](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)。
 
 <a id="quick-start"></a>
@@ -123,8 +123,8 @@ with StoreContext("./nyx-data").bind():
 Nyx 可以通过 `voice_prompt_block()` 和兼容的 Conduit notifier，提供可信画像与待跟进事项。
 需要在 Hermes 中选择 Nyx 记忆提供方，并开启客户端的记忆共享选项。
 
-开场事实、显式历史查询、每句语音自动召回是不同能力。当前版本支持已有的语音开场路径；
-**逐句自动实时召回仍在规划中**。
+Conduit iOS 2.7.0 build 299 及以上配合 notifier 0.243.0 及以上时，GPT-Live 可在同一通话内续接上一轮已入队的一条可信记忆。
+请在 Conduit 开启 Hermes 记忆，并在 Hermes 选择 Nyx。
 [语音接入说明](https://github.com/sixgodgit/nyx/blob/main/docs/conduit-voice.md)
 · [模型与客户端能力对照](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-voice-memory.md)。
 
@@ -229,7 +229,7 @@ Nyx 另有个人场景、小模型 PersonaMem 实验、失败案例和有界语�
 - **实际表现取决于宿主。** 生成上下文不能证明 agent 收到、使用、遵循回答语言，或做出了恰当跟进。
 - **长上下文仍有弱项。** 多跳、总结和事件排序存在已记录的不足；历史增长也可能让 Déjà Vu 产生熟悉度误报。
 
-M1 基础与 LANG-00–05 已在此前版本发布，7.26.1 包含本轮修复与 [LANG-06 限定范围共同验收](docs/language-acceptance.md)。下一步进入 M2 工作记忆；真机语音、模型利用率与后续具身阶段分别验收。
+M1 和 [LANG-06 限定范围验收](docs/language-acceptance.md) 已随早期版本发布。7.27.0 加入 M2 工作记忆与 GPT-Live 相邻轮续接。真机延迟与模型实际采用率仍待验收。
 [路线与验收记录](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
 · [详细局限](https://github.com/sixgodgit/nyx/blob/main/docs/reference.zh-CN.md#known-limitations)。
 
