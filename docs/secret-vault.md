@@ -19,7 +19,7 @@ for it, it is handed back after a human confirmation, **while keeping the value 
 - Stores the secrets the owner pastes, encrypted. Only user-side messages are collected; nothing from assistant replies or tool output. The placeholder gets an id, e.g. `[hidden: HF token …ab12 #v3]` (stored before v7.16.0: `[已隐去: …]`, still recognised).
 - When the owner asks "what was that HF token from last time", the agent can find the right entry without the value: id, kind, last 4 characters, when it was saved, the surrounding context.
 - When the owner wants the value, there are three ways to get it back (§6). Each needs a human confirmation, is rate-limited, and is audited.
-- Follows forgetting: when the source memory goes to the quarantine the entry cannot be revealed; when the source memory is purged, the entry is purged too (§8).
+- Memory-based reveal requires a live source. Vault deletion is an independent, explicitly authorized operation (§8).
 
 **Does not**
 - It is not a password manager. Keep important credentials in 1Password, Bitwarden or the system keychain. The vault is a safety net for "I pasted it in chat once and want it back".
@@ -102,7 +102,7 @@ replaced with the numbered placeholder (`secret_vault.redact_revealed`).
 **State is not stored in the table; it is computed from references:**
 - A memory that has not been forgotten mentions `#v3` → revealable.
 - Only memories in the quarantine mention it → not revealable.
-- No recognized reference → an unrelated memory purge preserves the entry. Explicit `vault gc` can delete standalone imports (§8). If the reference lookup fails, GC keeps that entry.
+- No recognized reference → the entry is retained. `vault gc` is a read-only preview and can include standalone imports (§8).
 
 That way, when the same value appears in two memories, forgetting one does not affect the other.
 
@@ -130,7 +130,7 @@ import raises pyo3's `PanicException`, which derives from `BaseException`, so `e
 - A key file with permissions wider than 0600 (readable by group or others) is refused, the way ssh treats private keys.
 - HKDF derives two subkeys from the master key, one for encryption and one for the dedup HMAC. The `meta` table stores a key check value, so a wrong key reports "wrong key" instead of decrypting to garbage.
 - Encryption is AES-256-GCM with a random 96-bit nonce. The associated data is `nyx-vault-v1|<id>|<kind>`, binding the ciphertext to its row: ciphertext moved from another row does not decrypt.
-- `vault.db` is SQLite with file mode 0600. After an entry is deleted it is VACUUMed, and `erasure.wipe_free_space()` covers it too.
+- `vault.db` is SQLite with file mode 0600. Explicit vault deletion compacts the vault file and reports a compaction error to the operator.
 - The v7.14.0 raw-byte re-check (`secret_scrub._bytes_scan`) scans `vault.db` as usual. It only holds ciphertext, so it finds 0 — that is the acceptance check for "the value never lands on disk".
 
 **Backups**: `backup_paths()` includes `vault.db` (ciphertext only) but not the key. When restoring on a new machine without
@@ -147,7 +147,7 @@ python3 -m nexsandglass.vault list [keyword]    # id, kind, last 4, time, contex
 python3 -m nexsandglass.vault show v3           # print the value to the terminal
 python3 -m nexsandglass.vault show v3 --copy    # to the clipboard (pbcopy / wl-copy / xclip / xsel / clip.exe, whichever exists), cleared after 30 s
 python3 -m nexsandglass.vault delete v3         # purge
-python3 -m nexsandglass.vault gc                # delete unreferenced entries, including standalone imports
+python3 -m nexsandglass.vault gc                # preview unreferenced entries, including standalone imports
 python3 -m nexsandglass.vault rekey             # new master key, re-encrypt everything
 python3 -m nexsandglass.vault audit             # recent reveals / deletions (without values)
 ```
@@ -238,12 +238,14 @@ the user explicitly asks to see the secret; never guess, reconstruct or repeat i
 |---|---|
 | `nyx_forget` / `forget` puts the source memory in the quarantine | Only quarantined memories mention it; state becomes "source memory in quarantine", not revealable |
 | `nyx_restore` | A live memory mentions it again; revealable |
-| Quarantine `purge` (due, or explicit) | Of the ids mentioned by the purged memories, those no longer mentioned anywhere are purged too, without waiting (`drop_unreferenced`) |
-| `forget(mode="purge")`, immediate purge | Same as above |
-| `wipe_free_space()` (after every purge) | Compacts free pages in `vault.db` after targeted deletion. Only explicit `vault gc` sweeps entries with no recognized reference and an age of at least two minutes |
-| `vault delete v3` | Purged directly. Placeholders in the source memories stay; the id shows as "deleted" |
+| Quarantine `purge` (due or explicit) | Purges memory only. Linked vault entries remain encrypted in the vault. |
+| `forget(mode="purge")` | Purges memory only. |
+| `vault gc` | Previews IDs with no recognized reference and an age of at least two minutes. |
+| `vault delete v3` | Deletes a specific ID after confirmation, or with an explicit `--yes`. A keychain failure retains the index and reports an error. |
 | `scrub --apply --to-vault` | Handles plaintext stored before v7.14.0 that was never cleaned: journal entries with `sender == user` go into the vault first and their placeholders get ids; everything else is only hidden as before. Collection happens in one separate pass, and every later step only looks up, so the journal and the hub get the same id (otherwise their texts would not match). Without `--to-vault` nothing changes |
-| `doctor` / `nyx_health` | New `vault` item. Off is fine; on but unusable is a failure; unreferenced entries old enough for explicit GC are counted in `orphans`, including standalone imports. With direct reveal it also reports whether the companion plugin is enabled (reads `$HERMES_HOME/config.yaml`) |
+| `doctor` / `nyx_health` | New `vault` item. Off is fine; on but unusable is a failure; unreferenced entries old enough to appear in the GC preview are counted in `orphans`, including standalone imports. With direct reveal it also reports whether the companion plugin is enabled (reads `$HERMES_HOME/config.yaml`) |
+
+See the [isolated Agent access design](plans/vault-agent-access.md) for the model-only access boundary.
 
 ## 9. Threat model
 
@@ -286,7 +288,7 @@ the user explicitly asks to see the secret; never guess, reconstruct or repeat i
 | `core/memory_provider.py` | `sync_turn` passes a `vault=` callback for user-side messages; the two tools and the gates; `on_turn_start` checks the confirmation phrase; one system-prompt line; config items; the other write hooks also hide revealed values literally |
 | `nexsandglass_hermes_reveal/` (new) | Companion plugin: registers `transform_llm_output` |
 | `nexsandglass/vault.py` (new) | The command line of §6.1 |
-| `core/erasure.py`, `core/quarantine.py` | Purge follow-through; `wipe_free_space` covers `vault.db` |
+| `core/erasure.py`, `core/quarantine.py` | Memory erasure. The vault has a separate deletion path. |
 | `core/secret_scrub.py`, `scrub.py` | `--to-vault` |
 | `core/memid.py` | The `vault` health item |
 | `pyproject.toml` | Optional dependencies `vault`, `vault-keyring`; entry point `hermes_agent.plugins` |
@@ -305,7 +307,7 @@ Tokens in the tests are always assembled at runtime, so no complete token appear
 - Direct: no value in the tool result; the confirmation code never passes through the model; the hook swaps the handle for the value; other sessions cannot swap it; single use; the value is hidden literally in later `sync_turn` calls.
 - Reveal paths: the `cli` level and a missing plugin both return `use_cli`; the `llm` level returns the value, but it does not enter nyx's memory.
 - Plugin: it registers `transform_llm_output`, and its source contains no words that would mislead Hermes.
-- Lifecycle: not revealable after forgetting, revealable after restoring; `purge` and an immediate purge both remove it; with the same value in two memories, forgetting one does not affect the other.
+- Lifecycle: forgetting and restoring change chat eligibility. All three memory purge paths preserve vault entries. Explicit ID deletion checks keychain failures and retries.
 - Command line: `list` never shows values, `show`, `status`, after `rekey` entries still decrypt and dedup still works, `delete`; doctor has the `vault` item.
 - `scrub --to-vault`: a dry run keeps nothing; after `--apply` no value is found in the data directory, the journal and the hub agree, the quarantined entry is not kept; it errors when the vault is off.
 

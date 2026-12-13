@@ -5,7 +5,7 @@
   - 落盘：整个数据目录按原始字节找不到原文（vault.db 里只有密文）
   - 取回的闸门：子 agent、定时任务、没明确要求、隔离区、频率、确认码（连错锁定）、Hermes 审批（批准 / 拒绝 / 被关掉）
   - 直达：模型拿到的只有句柄；钩子把句柄换成原文；别的会话换不了；用一次就没了
-  - 生命周期：遗忘 → 不能取回；还原 → 能；真删 → 保险箱里也删；scrub --to-vault
+  - 生命周期：遗忘 → 不能取回；还原 → 能；真删 → 保留保险箱条目；按编号显式删除；scrub --to-vault
 测试里的 token 一律运行时拼出来（tests/test_secret_filter.py 的 _tok），源码里没有完整 token。
 """
 import json
@@ -171,6 +171,33 @@ def test_keyring_backend(vault, monkeypatch, fake_keyring):
     assert HF not in store.values()
     kr.backend = Plain()                            # keyrings.alt 会把「密钥」明文写进家目录：不认
     assert vault.backend() is None and not vault.enabled()
+
+
+def test_keyring_delete_failure_retains_the_index_and_can_be_retried(vault, monkeypatch, fake_keyring, capsys):
+    from nexsandglass import vault as cli
+
+    kr, store, _ = fake_keyring
+    monkeypatch.setenv("NYX_VAULT_BACKEND", "keyring")
+    vid = vault.put("huggingface", "HF token", HF)
+    original = kr.delete_password
+
+    def locked_keychain(*args):
+        raise RuntimeError(HF)
+
+    monkeypatch.setattr(kr, "delete_password", locked_keychain)
+    assert cli.main(["delete", f"v{vid}", "--yes"]) == 1
+    error = capsys.readouterr().err
+    assert HF not in error and f"v{vid}" in error
+    assert vault.entry(vid) is not None and HF in store.values()
+    assert [(r["outcome"], r["reason"]) for r in vault.audit_rows()] == [
+        ("error", "keyring_delete_failed")]
+
+    # The keychain can already be empty if a process stopped before the DB commit.
+    original(vault._service(), f"v{vid}")
+    monkeypatch.setattr(kr, "delete_password", original)
+    assert cli.main(["delete", f"v{vid}", "--yes"]) == 0
+    assert vault.entry(vid) is None and HF not in store.values()
+    assert vault.audit_rows()[0]["outcome"] == "ok"
 
 
 # ── 收录 ──────────────────────────────────────────────────────
@@ -360,13 +387,15 @@ def test_forget_restore_purge(vault, env, monkeypatch, approval):  # noqa: F811
     assert _call(p, "nyx_secret_reveal", id=f"v{vid}")["status"] == "queued"
     assert erasure.forget({"mem_id": mid}, apply=True)["ok"]
     rep = quarantine.purge([mid], apply=True)
-    assert rep["vault_deleted"] == [f"v{vid}"] and vault.entry(vid) is None
-    # 当场真删（不经隔离区）
+    assert rep["ok"] and vault.entry(vid).state == "none"
+    assert vault.delete([vid]) == 1
+    # 当场真删（不经隔离区）也只清记忆。
     _sync(p, f"GitHub token 是 {GH}")
     gid = vault.entries()[0].id
     mid2 = memid.get_conn().execute("SELECT mem_id FROM memories WHERE text LIKE ?", (f"%#v{gid}]%",)).fetchone()[0]
     rep = erasure.forget({"mem_id": mid2}, apply=True, mode="purge")
-    assert rep["vault_deleted"] == [f"v{gid}"] and vault.entries() == []
+    assert rep["ok"] and vault.entry(gid).state == "none"
+    assert vault.delete([gid]) == 1 and vault.entries() == []
     assert memid.health()["checks"]["vault"]["ok"]
 
 
@@ -397,14 +426,12 @@ def test_memory_purge_preserves_unrelated_standalone_imports(vault, env, monkeyp
         else:
             report = quarantine.purge([mid], apply=True)
     assert report["ok"]
-    if path != "automatic":
-        assert report["vault_deleted"] == [f"v{linked}"]
-        assert report["disk"][vault.DB_NAME] == "ok"
-    assert {e.id for e in vault.entries()} == set(imports)
+    assert {e.id for e in vault.entries()} == set(imports) | {linked}
+    assert vault.entry(linked).state == "none"
     assert all(vault.get(vid) == value for vid, value in imports.items())
     health = vault.health()
-    assert health["ok"] and health["orphans"] == len(imports)
-    assert {row["vid"] for row in vault.audit_rows(100) if row["action"] == "delete"} == {linked}
+    assert health["ok"] and health["orphans"] == len(imports) + 1
+    assert not [row for row in vault.audit_rows(100) if row["action"] == "delete"]
 
 
 def test_explicit_vault_gc_preserves_entry_when_reference_lookup_fails(vault, monkeypatch):
@@ -422,6 +449,7 @@ def test_explicit_vault_gc_preserves_entry_when_reference_lookup_fails(vault, mo
     monkeypatch.setattr(vault, "_refs", read_refs)
     assert vault.gc(min_age=0) == [standalone]
     assert vault.get(unknown) == "unreadable-reference-fixture"
+    assert vault.get(standalone) == "unreferenced-fixture"
 
 
 def test_shared_secret_survives_forgetting_one_copy(vault, env):  # noqa: F811
@@ -455,6 +483,11 @@ def test_cli(vault, env, monkeypatch, capsys):  # noqa: F811
     assert len(vault.entries()) == n and vault.get(vid) == HF and vault.put("huggingface", "HF token", HF) == vid
     doctor.main([])
     assert "vault" in capsys.readouterr().out
+    standalone = vault.put("password", "imported", PW)
+    gc = vault.gc
+    monkeypatch.setattr(vault, "gc", lambda: gc(min_age=0))
+    assert cli.main(["gc"]) == 0
+    assert f"v{standalone}" in capsys.readouterr().out and vault.get(standalone) == PW
     assert cli.main(["delete", f"v{vid}", "--yes"]) == 0 and vault.entry(vid) is None
 
 

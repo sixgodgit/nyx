@@ -19,9 +19,9 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.27.0](https://github.com/sixgodgit/nyx/releases/tag/v7.27.0).**
-> Adds scoped working memory for Hermes and GPT-Live follow-ups and preserves unrelated
-> vault entries during memory purge. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
+> **Current release: [7.28.0](https://github.com/sixgodgit/nyx/releases/tag/v7.28.0).**
+> Separates credential deletion from memory purge. Vault GC now previews entries, and failed
+> keychain deletions retain their IDs for retry. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
 
 <a id="quick-start"></a>
 

@@ -5,6 +5,15 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.28.0 (2026-12-14) — Independent vault deletion
+
+- Automatic retention cleanup, manual memory purge and immediate forgetting leave vault credentials in the
+  vault. Explicitly delete a credential by its vault ID when erasing it from the vault as well.
+- The vault GC command now previews unreferenced IDs. Delete selected IDs with `vault delete` and explicit confirmation.
+- Keychain deletion failures retain the entry index for retry and record a failed audit event.
+- Documents the isolation required for a Hermes model to read secrets privately. The existing reveal routes still use their
+  configured compatibility modes.
+
 ### v7.27.0 (2026-12-11) — Scoped working memory and safe vault purging
 
 - Adds bounded working memory for an active session and task. Hermes can resolve a supported short follow-up

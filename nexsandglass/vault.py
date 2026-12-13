@@ -6,7 +6,7 @@ python3 -m nexsandglass.vault —— 密钥保险箱的命令行（v7.15.0）
     python3 -m nexsandglass.vault show v3         # 原文打到终端（不经过任何模型、聊天平台、会话记录）
     python3 -m nexsandglass.vault show v3 --copy  # 放进剪贴板，30 秒后清空
     python3 -m nexsandglass.vault delete v3       # 真删
-    python3 -m nexsandglass.vault gc              # 删除无引用条目（含独立导入）
+    python3 -m nexsandglass.vault gc              # 预览无引用条目
     python3 -m nexsandglass.vault rekey           # 换主密钥，全部重新加密
     python3 -m nexsandglass.vault audit           # 最近的取回 / 删除记录（不含原文）
 
@@ -146,16 +146,22 @@ def cmd_delete(args) -> int:
                    "真删（不能恢复）？输入 yes 确认：")).strip().lower() != "yes":
             print(t("Nothing deleted", "没有删"))
             return 1
-    n = v.delete(vids)
+    try:
+        n = v.delete(vids)
+    except v.VaultError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     print(t(f"Deleted {n}", f"删掉 {n} 条"))
     return 0
 
 
 def cmd_gc(args) -> int:
-    gone = _vault().gc()
-    ids = ', '.join(f'v{i}' for i in gone)
-    print(t(f"Deleted {len(gone)} unreferenced entries (including standalone imports)" + (f": {ids}" if gone else ""),
-            f"删掉 {len(gone)} 条无引用条目（含独立导入）" + (f"：{ids}" if gone else "")))
+    candidates = _vault().gc()
+    ids = ", ".join(f"v{i}" for i in candidates)
+    print(t(f"Unreferenced entries (preview, {len(candidates)})",
+            f"无引用条目预览（{len(candidates)} 条）"))
+    if ids:
+        print(ids)
     return 0
 
 
@@ -204,7 +210,7 @@ def main(argv=None) -> int:
     p.add_argument("ids", nargs="+")
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_delete)
-    sub.add_parser("gc", help=t("delete unreferenced entries (including standalone imports)", "删掉无引用条目（含独立导入）")).set_defaults(fn=cmd_gc)
+    sub.add_parser("gc", help=t("preview unreferenced entries", "预览无引用条目")).set_defaults(fn=cmd_gc)
     sub.add_parser("rekey", help=t("replace the master key", "换主密钥")).set_defaults(fn=cmd_rekey)
     p = sub.add_parser("audit", help=t("recent reveals and deletions", "最近的取回 / 删除记录"))
     p.add_argument("-n", type=int, default=30)

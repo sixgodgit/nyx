@@ -18,7 +18,7 @@
 - 加密保存主人贴的密钥。只收用户一侧的消息，助手回复、工具输出里的不收。占位符带编号，例如 `[hidden: HF token …ab12 #v3]`（v7.16.0 以前存下的是 `[已隐去: …]`，照样认）。
 - 主人问「我上次那个 HF token 是什么」时，agent 不需要原文就能找到是哪一条：编号、类别、末 4 位、保存时间、当时的上下文。
 - 主人要原文时，有三种取回方式（§6）。每次都要人工确认，有频率限制，有审计记录。
-- 遗忘联动：来源记忆进了隔离区，这一条就取不回来；来源记忆真删了，这一条也跟着真删（§8）。
+- 聊天取回要求关联的记忆仍有效。保险箱条目由独立的显式删除流程管理（§8）。
 
 **不做**
 - 它不是密码管理器。重要凭据请用 1Password、Bitwarden 或系统钥匙串。保险箱只是「聊天里顺手贴过、事后想找回」时的兜底。
@@ -94,7 +94,7 @@ nyx 是个人记忆，用户一侧的每条消息都算主人说的，保险箱�
 **状态不存在表里，按引用实时计算**：
 - 有尚未被遗忘的记忆提到 `#v3` → 可取回。
 - 只有隔离区里的记忆提到它 → 不能取回。
-- 未找到可识别的引用 → 清除其他记忆时保留。显式运行 `vault gc` 会清理符合条件的独立导入条目（§8）；查询引用出错时保留该条目。
+- 未找到可识别的引用 → 保留条目。`vault gc` 仅预览，结果可以包含独立导入的条目（§8）。
 
 这样，同一个值出现在两条记忆里时，忘掉其中一条不会影响另一条。
 
@@ -120,7 +120,7 @@ auto 先选加密文件，不先选钥匙串，有两个原因：
 - 密钥文件权限比 0600 宽（组或其他人可读）时拒绝使用，和 ssh 对待私钥的方式一样。
 - 用 HKDF 从主密钥派生出两把子密钥，一把加密用，一把去重 HMAC 用。`meta` 表里存一个密钥校验值，换错密钥时会报「密钥不对」，而不是解出乱码。
 - 加密用 AES-256-GCM，96 位随机 nonce。附加数据是 `nyx-vault-v1|<id>|<kind>`，把密文绑死在这一行上：把别的行的密文挪过来也解不开。
-- `vault.db` 是 SQLite，文件权限 0600。删除条目后会 VACUUM，`erasure.wipe_free_space()` 也覆盖它。
+- `vault.db` 是 SQLite，文件权限 0600。显式删除条目后整理保险箱的空闲页，整理出错会向操作者报告。
 - v7.14.0 的原始字节复查（`secret_scrub._bytes_scan`）照常扫描 `vault.db`。里面只有密文，扫出来是 0 处，这就是「原文不落盘」的验收。
 
 **备份**：`backup_paths()` 会带上 `vault.db`（里面只有密文），但不带密钥。换机器恢复时如果没有密钥，列表照常显示，取回时提示「这台机器上没有保险箱密钥」。`vault status` 会提醒主人把密钥另存一份，比如存进密码管理器。
@@ -135,7 +135,7 @@ python3 -m nexsandglass.vault list [关键词]      # 编号、类别、末 4 �
 python3 -m nexsandglass.vault show v3           # 把原文打到终端
 python3 -m nexsandglass.vault show v3 --copy    # 放进剪贴板（pbcopy / wl-copy / xclip / xsel / clip.exe，有哪个用哪个），30 秒后清空
 python3 -m nexsandglass.vault delete v3         # 真删
-python3 -m nexsandglass.vault gc                # 删除无引用条目，含独立导入
+python3 -m nexsandglass.vault gc                # 预览无引用条目，含独立导入
 python3 -m nexsandglass.vault rekey             # 换主密钥，全部重新加密
 python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录（不含原文）
 ```
@@ -219,12 +219,14 @@ python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录
 |---|---|
 | `nyx_forget` / `forget` 把来源记忆放进隔离区 | 只剩隔离区里提到它，状态变为「来源记忆在隔离区」，不能取回 |
 | `nyx_restore` | 又有在世的记忆提到它，可以取回 |
-| 隔离区 `purge`（到期或指定） | 被清掉的那些记忆提到的编号里，哪里都不再被提到的，跟着真删，不需要等待（`drop_unreferenced`） |
-| `forget(mode="purge")` 当场真删 | 同上 |
-| `wipe_free_space()`（每次真删之后） | 整理 `vault.db` 空闲页。只有显式运行 `vault gc` 才会全库删除已保存至少 2 分钟且没有可识别引用的条目 |
-| `vault delete v3` | 直接真删。来源记忆里的占位符保留，编号显示为「已删除」 |
+| 隔离区 `purge`（到期或指定） | 只清除记忆，相关密钥继续加密留在保险箱。 |
+| `forget(mode="purge")` 当场真删 | 只清除记忆。 |
+| `vault gc` | 列出已保存至少 2 分钟且没有可识别引用的编号，仅预览。 |
+| `vault delete v3` | 交互确认或显式传入 `--yes` 后删除指定编号。系统钥匙串删除失败时保留索引并报错。 |
 | `scrub --apply --to-vault` | 处理 v7.14.0 之前存下、还没清理过的明文：日志里 `sender == user` 的先收进保险箱，占位符带上编号，其余照旧只隐去。先单独收一遍，之后每一步都只查不收，保证日志和中枢拿到同一个编号（否则两边正文对不上）。不加 `--to-vault` 时行为不变 |
 | `doctor` / `nyx_health` | 新增 `vault` 一项。没开算正常；开了但用不了算失败；`orphans` 统计已满宽限期的无引用条目，其中可包含独立导入。直达方式下还会报告配套插件有没有启用（读 `$HERMES_HOME/config.yaml`） |
+
+模型独占访问的部署边界与验收见[保险箱 Agent 访问方案](plans/vault-agent-access.md)。
 
 ## 9. 威胁模型
 
@@ -267,7 +269,7 @@ python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录
 | `core/memory_provider.py` | `sync_turn` 给用户一侧的消息传 `vault=` 回调；两个工具与闸门；`on_turn_start` 核对确认短语；系统提示加一行；配置项；其它写入钩子也按字面隐去取回过的值 |
 | `nexsandglass_hermes_reveal/`（新） | 配套插件：注册 `transform_llm_output` |
 | `nexsandglass/vault.py`（新） | §6.1 的命令行 |
-| `core/erasure.py`、`core/quarantine.py` | 真删联动；`wipe_free_space` 覆盖 `vault.db` |
+| `core/erasure.py`、`core/quarantine.py` | 清除记忆。保险箱使用独立的删除入口。 |
 | `core/secret_scrub.py`、`scrub.py` | `--to-vault` |
 | `core/memid.py` | `vault` 自检项 |
 | `pyproject.toml` | 可选依赖 `vault`、`vault-keyring`；入口点 `hermes_agent.plugins` |
@@ -286,7 +288,7 @@ python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录
 - 直达：工具结果里没有原文；确认码不经过模型；钩子把句柄换成原文；别的会话换不了；用一次就失效；之后的 `sync_turn` 里原文按字面隐去。
 - 取回方式：`cli` 档和没装插件时都返回 `use_cli`；`llm` 档返回原文，但原文不进 nyx 记忆。
 - 插件：注册的是 `transform_llm_output`，源码里没有会让 Hermes 误判的词。
-- 生命周期：遗忘后不能取、还原后能取、`purge` 和当场真删都会跟着删；同一个值在两条记忆里时，忘掉一条不影响另一条。
+- 生命周期：遗忘和还原影响聊天取回资格。三种记忆清除流程均保留保险箱条目。显式删除覆盖钥匙串出错及重试。
 - 命令行：`list` 不出原文、`show`、`status`、`rekey` 之后还能解开且去重照常、`delete`；doctor 里有 `vault` 这一项。
 - `scrub --to-vault`：预演不收；`--apply` 之后数据目录里找不到原文，日志与中枢一致，隔离区那条不收；保险箱没开时报错。
 

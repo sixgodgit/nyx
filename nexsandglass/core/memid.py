@@ -1194,7 +1194,7 @@ def health(journal_path: str = None, window_days: int = 3) -> dict:
     except Exception as e:
         out["checks"]["secrets"] = {"ok": False, "error": str(e)}
 
-    # 密钥保险箱（v7.15.0）：没开不算故障；开了就要真的能用，来源记忆真删之后它也要跟着删
+    # 保险箱健康检查只读；记忆状态不决定密钥是否应该永久删除。
     try:
         from nexsandglass.core import secret_vault
         out["checks"]["vault"] = secret_vault.health()

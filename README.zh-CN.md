@@ -19,8 +19,8 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 它保留带来源的记录，按需找回有日期的证据，并追踪事实和偏好的变化。
 默认安装**零运行时依赖**，记录记忆不需要大模型或 API key。
 
-> **当前版本：[7.27.0](https://github.com/sixgodgit/nyx/releases/tag/v7.27.0)。**
-> 新增 Hermes 工作记忆和 GPT-Live 通话内续接，修复清除记忆时误删无关保险箱条目的问题。
+> **当前版本：[7.28.0](https://github.com/sixgodgit/nyx/releases/tag/v7.28.0)。**
+> 保险箱删除与记忆清理独立执行。GC 仅预览，钥匙串删除失败时保留条目编号以便重试。
 > [查看完整更新](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)。
 
 <a id="quick-start"></a>

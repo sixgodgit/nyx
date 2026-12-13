@@ -10,7 +10,7 @@ NYX_VAULT=on 时原文不丢：加密存进 vault.db，占位符带编号 `[已�
     或 NYX_VAULT_KEY；也可以放系统钥匙串（NYX_VAULT_BACKEND=keyring）。没有可用的后端就按 off 处理，**没有明文后备**
   - 去重：同一个值再贴一次还是同一个编号（带密钥的 HMAC，拿着 vault.db 离线猜不了短密码）
   - 编号自增、删掉不复用：旧记忆里的 #v3 永远不会指向另一把密钥
-  - 状态按引用算：有没被遗忘的记忆提到 #v3 → 可取回；只在隔离区里 → 不能取回；独立导入可能没有引用；只有显式 gc() 才全库清理无引用条目
+  - 状态按引用算：有没被遗忘的记忆提到 #v3 → 可取回；只在隔离区里 → 不能取回；独立导入可能没有引用；gc() 只预览无引用条目
 
 取回时的闸门（明确请求、人工确认）在 memory_provider；这里提供它们要用的状态：审计与频率、确认码、
 直达取回的待发句柄（由配套的 Hermes 插件 nexsandglass_hermes_reveal 在回复发出前换成原文）。
@@ -546,62 +546,75 @@ def mark_revealed(vid: int) -> None:
 
 
 def delete(vids: List[int]) -> int:
+    """Permanently delete the selected IDs and retain any failed item for retry."""
     if not vids or not os.path.exists(db_path()):
         return 0
-    n = 0
+    removed = 0
+    failed = []
     with _lock:
         c = _open()
         try:
-            for vid in vids:
-                row = c.execute("SELECT backend FROM secrets WHERE id=?", (vid,)).fetchone()
-                if row is None:
-                    continue
-                if row[0] == "keyring" and _keyring() is not None:
-                    try:
-                        _keyring().delete_password(_service(), f"v{vid}")
-                    except Exception as e:
-                        logger.warning("[vault] 钥匙串里的 v%s 没删掉: %s", vid, e)
-                c.execute("DELETE FROM secrets WHERE id=?", (vid,))
-                c.execute("INSERT INTO audit(ts, vid, action, outcome) VALUES(?,?,?,?)", (_now(), vid, "delete", "ok"))
-                n += 1
-            c.commit()
+            for vid in sorted(set(vids)):
+                # Serialize the external delete and audit with other writers.
+                with c:
+                    c.execute("BEGIN IMMEDIATE")
+                    row = c.execute("SELECT backend FROM secrets WHERE id=?", (vid,)).fetchone()
+                    if row is None:
+                        continue
+                    if row[0] == "keyring" and not _delete_keyring_item(vid):
+                        failed.append(vid)
+                        c.execute("INSERT INTO audit(ts, vid, action, outcome, reason) VALUES(?,?,?,?,?)",
+                                  (_now(), vid, "delete", "error", "keyring_delete_failed"))
+                        continue
+                    c.execute("DELETE FROM secrets WHERE id=?", (vid,))
+                    c.execute("INSERT INTO audit(ts, vid, action, outcome) VALUES(?,?,?,?)",
+                              (_now(), vid, "delete", "ok"))
+                    removed += 1
         finally:
             c.close()
-    if n:
-        wipe()
-    return n
+    # Also retry compaction when the selected rows were removed by a prior call.
+    if wipe():
+        raise VaultError(t("Vault file compaction failed. Retry the same deletion.",
+                           "保险箱文件整理失败，请重试同一删除命令。"))
+    if failed:
+        names = ", ".join(f"v{vid}" for vid in failed)
+        raise VaultError(t(f"Deleted {removed}. Keychain entries retained for retry: {names}",
+                           f"已删除 {removed} 条。以下钥匙串条目已保留，等待重试：{names}"))
+    return removed
 
 
-_REF_RX = re.compile(r"#v(\d{1,9})\]")
-
-
-def refs_in(texts) -> List[int]:
-    """这些正文里提到的保险箱编号。"""
-    return sorted({int(m.group(1)) for t in texts if t for m in _REF_RX.finditer(str(t))})
-
-
-def drop_unreferenced(vids: List[int]) -> List[int]:
-    """真删一批记忆之后：它们提到的编号里，哪里都不再被提到的，跟着删（不等 GC_MIN_AGE）。"""
-    if not vids or not os.path.exists(db_path()):
-        return []
-    gone = []
-    for vid in vids:
+def _delete_keyring_item(vid: int) -> bool:
+    kr = _keyring()
+    if kr is None:
+        return False
+    service, name = _service(), f"v{vid}"
+    try:
+        kr.delete_password(service, name)
+    except Exception:
+        # A previous attempt can have removed the payload before SQLite committed.
+        # Only a working backend confirming absence lets the retry remove the index.
         try:
-            if _refs(vid) == "none":
-                gone.append(vid)
-        except Exception as e:
-            logger.warning("[vault] v%s 的引用没查成，先不删: %s", vid, e)
-    delete(gone)
-    return gone
+            return kr.get_password(service, name) is None
+        except Exception:
+            return False
+    return True
 
 
 def gc(min_age: int = GC_MIN_AGE) -> List[int]:
-    """显式全库清理：删除已满宽限期且查不到引用的条目，包括独立导入的条目。"""
+    """Preview IDs with no known memory reference. This operation is read-only."""
     if not os.path.exists(db_path()):
         return []
     cutoff = (datetime.now() - timedelta(seconds=min_age)).isoformat(timespec="seconds")
-    candidates = [e.id for e in entries(with_state=False) if e.created_at <= cutoff]
-    return drop_unreferenced(candidates)
+    candidates = []
+    for e in entries(with_state=False):
+        if e.created_at > cutoff:
+            continue
+        try:
+            if _refs(e.id) == "none":
+                candidates.append(e.id)
+        except Exception:
+            logger.warning("[vault] reference lookup failed for v%s", e.id)
+    return candidates
 
 
 def wipe() -> Optional[str]:
