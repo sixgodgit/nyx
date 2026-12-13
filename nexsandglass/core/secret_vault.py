@@ -337,9 +337,13 @@ def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
         return None
     try:
         with _lock:
-            enc, mac_key, be = _keys(create=True)
             c = _open()
             try:
+                c.execute("BEGIN IMMEDIATE")
+                private = _model_policy(c) is not None
+                if private and backend() != "file":
+                    raise VaultError("Private model checking requires an encrypted-file vault")
+                enc, mac_key, be = _keys(create=True)
                 _check_key(c, mac_key, write=True)
                 m = _mac(mac_key, value)
                 row = c.execute("SELECT id FROM secrets WHERE mac=?", (m,)).fetchone()
@@ -348,7 +352,7 @@ def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
                     return int(row[0])
                 cur = c.execute(
                     "INSERT INTO secrets(kind, label, last4, context, created_at, mac, backend) VALUES(?,?,?,?,?,?,?)",
-                    (kind, label, _last4(kind, label, value), context[:200], _now(), m, be))
+                    (kind, label, "" if private else _last4(kind, label, value), context[:200], _now(), m, be))
                 vid = int(cur.lastrowid)
                 if be == "file":
                     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -499,40 +503,101 @@ def entry(vid: int) -> Optional[Entry]:
     return es[0] if es else None
 
 
+def _model_policy(c: sqlite3.Connection) -> Optional[str]:
+    row = c.execute("SELECT v FROM meta WHERE k='private_model'").fetchone()
+    return row[0] if row is not None else None
+
+
+def model_policy() -> Optional[str]:
+    """The presence of a persisted policy disables public plaintext access."""
+    if not os.path.exists(db_path()):
+        return None
+    with _lock:
+        c = _open()
+        try:
+            return _model_policy(c)
+        finally:
+            c.close()
+
+
+def set_model_policy(policy: str) -> None:
+    """Set a route for this encrypted-file vault. Existing IDs and values stay intact."""
+    if not os.path.exists(db_path()) or backend() != "file":
+        raise VaultError(t("Use an existing encrypted-file vault", "请使用已有的文件加密保险箱"))
+    with _lock:
+        c = _open()
+        try:
+            with c:
+                c.execute("BEGIN IMMEDIATE")
+                if c.execute("SELECT 1 FROM secrets WHERE backend <> 'file' LIMIT 1").fetchone():
+                    raise VaultError(t("This vault has system keychain entries", "该保险箱包含系统钥匙串条目"))
+                _check_key(c, _subkeys(_master_key(create=False))[1], write=False)
+                c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('private_model', ?)", (policy,))
+        finally:
+            c.close()
+
+
+def _read_model_value(vid: int, approved_policy: str) -> str:
+    """Private sender entry point, after per-call Hermes approval."""
+    with _lock:
+        c = _open()
+        try:
+            with c:
+                c.execute("BEGIN IMMEDIATE")
+                if _model_policy(c) != approved_policy:
+                    raise VaultError("Private model policy changed")
+                value = _decrypt_entry(c, vid, file_only=True)
+                c.execute("INSERT INTO audit(ts, vid, action, path, outcome) VALUES(?,?,?,?,?)",
+                          (_now(), vid, "model_check", "private_model", "authorized"))
+                return value
+        finally:
+            c.close()
+
+
 def get(vid: int) -> str:
-    """原文。调用方负责闸门与审计；这里只管解密。"""
+    """Plaintext for established reveal modes. Model-only vaults deny it here."""
     if not os.path.exists(db_path()):
         raise VaultError(f"保险箱里没有 v{vid}")
     with _lock:
         c = _open()
         try:
-            row = c.execute("SELECT kind, backend, nonce, ct FROM secrets WHERE id=?", (vid,)).fetchone()
-            if row is None:
-                raise VaultError(f"保险箱里没有 v{vid}")
-            kind, be, nonce, ct = row
-            if be == "file":
-                if not _have_crypto():
-                    raise VaultError(t("cryptography is not installed: pip install 'nyx-memory[vault]'",
-                                       "没有 cryptography，解不开：pip install 'nyx-memory[vault]'"))
-                enc, mac_key = _subkeys(_master_key(create=False))
-                _check_key(c, mac_key, write=False)
-                from cryptography.exceptions import InvalidTag
-                from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-                try:
-                    return AESGCM(enc).decrypt(nonce, ct, _AAD.format(id=vid, kind=kind).encode()).decode("utf-8")
-                except InvalidTag:
-                    raise VaultError(t(f"v{vid} cannot be decrypted: the ciphertext was changed, or a different key encrypted it",
-                                       f"v{vid} 解不开：密文被改过，或者不是这把密钥加密的"))
-            kr = _keyring()
-            if kr is None:
-                raise VaultError(t("this entry lives in the system keychain, which is not available now",
-                                   "这一条存在系统钥匙串里，但现在没有可用的钥匙串"))
-            v = kr.get_password(_service(), f"v{vid}")
-            if v is None:
-                raise VaultError(t(f"v{vid} is not in the system keychain", f"系统钥匙串里找不到 v{vid}"))
-            return v
+            c.execute("BEGIN")
+            if _model_policy(c) is not None:
+                raise VaultError(t("This vault allows private model checks only",
+                                   "该保险箱只允许私有模型核验"))
+            return _decrypt_entry(c, vid)
         finally:
             c.close()
+
+
+def _decrypt_entry(c: sqlite3.Connection, vid: int, *, file_only: bool = False) -> str:
+    row = c.execute("SELECT kind, backend, nonce, ct FROM secrets WHERE id=?", (vid,)).fetchone()
+    if row is None:
+        raise VaultError(f"保险箱里没有 v{vid}")
+    kind, be, nonce, ct = row
+    if be == "file":
+        if not _have_crypto():
+            raise VaultError(t("cryptography is not installed: pip install 'nyx-memory[vault]'",
+                               "没有 cryptography，解不开：pip install 'nyx-memory[vault]'"))
+        enc, mac_key = _subkeys(_master_key(create=False))
+        _check_key(c, mac_key, write=False)
+        from cryptography.exceptions import InvalidTag
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        try:
+            return AESGCM(enc).decrypt(nonce, ct, _AAD.format(id=vid, kind=kind).encode()).decode("utf-8")
+        except InvalidTag:
+            raise VaultError(t(f"v{vid} cannot be decrypted: the ciphertext was changed, or a different key encrypted it",
+                               f"v{vid} 解不开：密文被改过，或者不是这把密钥加密的"))
+    if file_only:
+        raise VaultError("Private model checking requires an encrypted-file entry")
+    kr = _keyring()
+    if kr is None:
+        raise VaultError(t("this entry lives in the system keychain, which is not available now",
+                           "这一条存在系统钥匙串里，但现在没有可用的钥匙串"))
+    v = kr.get_password(_service(), f"v{vid}")
+    if v is None:
+        raise VaultError(t(f"v{vid} is not in the system keychain", f"系统钥匙串里找不到 v{vid}"))
+    return v
 
 
 def mark_revealed(vid: int) -> None:
@@ -682,7 +747,8 @@ def health() -> dict:
     why = unavailable_reason()
     if why:
         return {"ok": False, "state": "unavailable", "reason": why}
-    out = {"ok": True, "state": "on", "backend": backend(), "reveal": reveal_mode()}
+    out = {"ok": True, "state": "on", "backend": backend(),
+           "reveal": "model-only" if model_policy() is not None else reveal_mode()}
     try:
         es = entries()
     except Exception as e:
@@ -699,7 +765,8 @@ def health() -> dict:
 
 def status() -> dict:
     be = backend()
-    out = {"level": level(), "backend": be, "reveal": reveal_mode(), "kinds": kinds(), "db": db_path(),
+    out = {"level": level(), "backend": be,
+           "reveal": "model-only" if model_policy() is not None else reveal_mode(), "kinds": kinds(), "db": db_path(),
            "enabled": enabled(), "reason": unavailable_reason(), "hook": hook_registered()}
     if be == "file":
         p = key_path()
@@ -860,6 +927,8 @@ def redact_revealed(text: Optional[str]) -> str:
 
 def queue_reveal(session_id: str, e: Entry, value: str) -> str:
     with _lock:
+        if model_policy() is not None:
+            raise VaultError("This vault allows private model checks only")
         s = _sess(session_id)
         s.pending = [p for p in s.pending if p.vid != e.id and p.expires > time.time()]
         s.pending.append(_Pending(e.id, e.label, e.created_at[:10], value, time.time() + PENDING_TTL, is_zh()))
@@ -895,6 +964,8 @@ def render(session_id: str, text: str) -> Optional[str]:
         pend = [p for p in s.pending if p.expires > now]
         notes = [t for t, exp in s.notices if exp > now]
         s.pending, s.notices = [], []
+        if (pend or notes) and model_policy() is not None:
+            return None
     if not pend and not notes:
         return None
     out = text or ""

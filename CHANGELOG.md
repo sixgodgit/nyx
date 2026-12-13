@@ -5,6 +5,17 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.29.0 (2026-12-14) — Private vault format checks
+
+- Adds an opt-in model-only policy for an encrypted-file vault. Once enabled, Nyx's terminal and chat
+  reveal paths reject plaintext reads and lists show entry IDs.
+- The authenticated Hermes owner can approve one exact credential-format request. A pinned HTTPS model
+  sees the value through an isolated request. The chat receives only a fixed pass, fail or unknown verdict.
+- The check binds the vault and Hermes profile to the approved model endpoint. A changed route, expired
+  check or bypassed approval blocks dispatch. Existing credential IDs and deletion commands remain usable.
+
+See the [activation and host trust requirements](https://github.com/sixgodgit/nyx/blob/v7.29.0/docs/plans/vault-agent-access.md).
+
 ### v7.28.0 (2026-12-14) — Independent vault deletion
 
 - Automatic retention cleanup, manual memory purge and immediate forgetting leave vault credentials in the

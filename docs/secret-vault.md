@@ -245,7 +245,7 @@ the user explicitly asks to see the secret; never guess, reconstruct or repeat i
 | `scrub --apply --to-vault` | Handles plaintext stored before v7.14.0 that was never cleaned: journal entries with `sender == user` go into the vault first and their placeholders get ids; everything else is only hidden as before. Collection happens in one separate pass, and every later step only looks up, so the journal and the hub get the same id (otherwise their texts would not match). Without `--to-vault` nothing changes |
 | `doctor` / `nyx_health` | New `vault` item. Off is fine; on but unusable is a failure; unreferenced entries old enough to appear in the GC preview are counted in `orphans`, including standalone imports. With direct reveal it also reports whether the companion plugin is enabled (reads `$HERMES_HOME/config.yaml`) |
 
-See the [isolated Agent access design](plans/vault-agent-access.md) for the model-only access boundary.
+See [private model format checks](plans/vault-agent-access.md#凭证格式核验) to enable the optional model-only policy.
 
 ## 9. Threat model
 

@@ -226,7 +226,7 @@ python3 -m nexsandglass.vault audit             # 最近的取回 / 删除记录
 | `scrub --apply --to-vault` | 处理 v7.14.0 之前存下、还没清理过的明文：日志里 `sender == user` 的先收进保险箱，占位符带上编号，其余照旧只隐去。先单独收一遍，之后每一步都只查不收，保证日志和中枢拿到同一个编号（否则两边正文对不上）。不加 `--to-vault` 时行为不变 |
 | `doctor` / `nyx_health` | 新增 `vault` 一项。没开算正常；开了但用不了算失败；`orphans` 统计已满宽限期的无引用条目，其中可包含独立导入。直达方式下还会报告配套插件有没有启用（读 `$HERMES_HOME/config.yaml`） |
 
-模型独占访问的部署边界与验收见[保险箱 Agent 访问方案](plans/vault-agent-access.md)。
+模型专用访问的启用方式见[私有凭证格式核验](plans/vault-agent-access.md#凭证格式核验)。
 
 ## 9. 威胁模型
 

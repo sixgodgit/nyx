@@ -81,6 +81,10 @@ def cmd_status(args) -> int:
 
 
 def cmd_list(args) -> int:
+    if _vault().model_policy() is not None:
+        ids = [f"v{e.id}" for e in _vault().entries(with_state=False)]
+        print(json.dumps([{"id": vid} for vid in ids]) if args.json else "\n".join(ids))
+        return 0
     es = _vault().entries(args.query or "")
     if args.json:
         print(json.dumps([e.public() for e in es], ensure_ascii=False, indent=1))
@@ -102,6 +106,9 @@ def cmd_list(args) -> int:
 def cmd_show(args) -> int:
     v = _vault()
     vid = _id(args.id)
+    if v.model_policy() is not None:
+        print(t("This vault allows private model checks only", "该保险箱只允许私有模型核验"), file=sys.stderr)
+        return 1
     e = v.entry(vid)
     if e is None:
         print(t(f"No v{vid} in the vault", f"保险箱里没有 v{vid}"), file=sys.stderr)
@@ -139,7 +146,11 @@ def cmd_delete(args) -> int:
     v = _vault()
     vids = [_id(s) for s in args.ids]
     if not args.yes:
+        private = v.model_policy() is not None
         for vid in vids:
+            if private:
+                print(f"  v{vid}")
+                continue
             e = v.entry(vid)
             print(f"  v{vid}: {e.label + ' · ' + e.created_at[:10] if e else t('(does not exist)', '（不存在）')}")
         if input(t("Delete for good (cannot be undone)? Type yes to confirm: ",
@@ -152,6 +163,30 @@ def cmd_delete(args) -> int:
         print(str(exc), file=sys.stderr)
         return 1
     print(t(f"Deleted {n}", f"删掉 {n} 条"))
+    return 0
+
+
+def cmd_model_only(args) -> int:
+    import os
+    from nexsandglass.core.vault_model import ModelRoute
+    from nexsandglass_hermes import hermes_home
+    v = _vault()
+    try:
+        profile = hermes_home()
+        if not profile:
+            raise ValueError(t("Run this under the selected Hermes profile", "请在选定的 Hermes 档案下执行"))
+        route = ModelRoute(args.endpoint, args.model, os.path.realpath(profile))
+        if not args.yes:
+            print(t(f"Vault {v.db_path()} will send approved format checks to {route.endpoint} using {route.model}.",
+                    f"保险箱 {v.db_path()} 将把每次获批的格式核验发给 {route.endpoint}，模型为 {route.model}。"))
+            if input(t("Disable plaintext reveal in this vault? Type yes to confirm: ",
+                       "关闭该保险箱的明文取回？输入 yes 确认：")).strip().lower() != "yes":
+                return 1
+        v.set_model_policy(route.serialize())
+    except (ValueError, v.VaultError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(t("Private model checking is enabled", "已启用私有模型核验"))
     return 0
 
 
@@ -211,6 +246,11 @@ def main(argv=None) -> int:
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_delete)
     sub.add_parser("gc", help=t("preview unreferenced entries", "预览无引用条目")).set_defaults(fn=cmd_gc)
+    p = sub.add_parser("model-only", help=t("configure private model format checks", "配置私有模型格式核验"))
+    p.add_argument("--endpoint", required=True)
+    p.add_argument("--model", required=True)
+    p.add_argument("--yes", action="store_true")
+    p.set_defaults(fn=cmd_model_only)
     sub.add_parser("rekey", help=t("replace the master key", "换主密钥")).set_defaults(fn=cmd_rekey)
     p = sub.add_parser("audit", help=t("recent reveals and deletions", "最近的取回 / 删除记录"))
     p.add_argument("-n", type=int, default=30)

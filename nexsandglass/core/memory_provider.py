@@ -32,6 +32,7 @@ from typing import Any, Dict, List, NamedTuple, Optional
 from nexsandglass.core import hints as _hints
 from nexsandglass.core import secret_filter as _secret
 from nexsandglass.core import secret_vault as _vault
+from nexsandglass.core import vault_model as _vault_model
 
 # 条件导入——兼容赫姆斯环境和独立运行时
 try:
@@ -275,6 +276,18 @@ _VAULT_TOOL_SCHEMAS = [
         {"id": {"type": "string", "description": "Entry id, e.g. v3"}}, ["id"]),
 ]
 
+_PRIVATE_VAULT_APPROVAL_SECONDS = 120
+
+_PRIVATE_VAULT_TOOL_SCHEMAS = [
+    _fn("nyx_secret_list", "List vault entry IDs without showing values or metadata.", {}),
+    _fn("nyx_secret_verify",
+        "Run the user's exact 'verify v3 jwt' or '核验 v3 jwt' request through an approved private model. "
+        "Only a format verdict comes back. This does not test whether a credential is accepted by its issuer.",
+        {"id": {"type": "string"}, "format": {"type": "string", "enum": list(_vault_model.FORMATS)}},
+        ["id", "format"]),
+]
+
+
 # 主人这一轮的原话要像在要密钥（闸门 2）：防召回内容、网页、文件里埋的提示注入让 agent 自己去取
 _ASK_VERB = re.compile(r"给我|告诉我|发我|发给我|显示|看看|看一下|查看|取回|拿回|找回|调出|是多少|是什么|多少|"
                        r"\breveal\b|\bshow\b|\btell me\b|\bgive me\b|\bwhat(?:'s| is)\b", re.I)
@@ -433,6 +446,7 @@ class NexSandglassProvider(MemoryProvider):
         self._system_required_missing = False
         self._voice_required_missing = False
         self._last_view_references = ()
+        self._model_check_scope = None
         self._voice_cursors = {}
         self._turn_focus = None
         self._working_turn_session = None
@@ -758,7 +772,9 @@ class NexSandglassProvider(MemoryProvider):
                 tail = (f"Nyx memory: {memid.count()} entries. When the user refers to something from the past "
                         "that is not shown here, search it with sandglass_search.")
                 vault_on = _vault.level() == "on"
-                if vault_on:
+                if vault_on and _vault.model_policy() is not None:
+                    tail += "\nVault entries can only be checked privately following the user's exact verification request."
+                elif vault_on:
                     tail += ("\n`#vN` in a memory is a secret-vault entry id. Call nyx_secret_reveal only when "
                              "the user explicitly asks to see the secret; never guess, reconstruct or repeat it.")
                 sections.append(ContextSection("host.status", prefix="", priority=10,
@@ -942,7 +958,9 @@ class NexSandglassProvider(MemoryProvider):
             if stage:
                 tail += f" Stage: {stage}."
             warn = self._health_warning()
-            if _vault.level() == "on":
+            if _vault.level() == "on" and _vault.model_policy() is not None:
+                tail += "\nVault entries can only be checked privately following the user's exact verification request."
+            elif _vault.level() == "on":
                 tail += ("\n`#vN` in a memory is a secret-vault entry id. Call nyx_secret_reveal only when the user "
                          "explicitly asks to see the secret; never guess, reconstruct or repeat it.")
             for i, block in enumerate(blocks):
@@ -1235,6 +1253,11 @@ class NexSandglassProvider(MemoryProvider):
         self._working_turn_session = self._session_id
         self._turn_no = int(turn_number or 0)
         self._turn_message = message if isinstance(message, str) else ""
+        scope = (self._session_id, self._turn_no)
+        if getattr(self, "_model_check_scope", None) != scope:
+            self._model_check_scope = scope
+            self._model_check_used = False
+            self._model_check_deadline = time.monotonic() + _PRIVATE_VAULT_APPROVAL_SECONDS
         if _vault.level() == "on":
             _vault.check_confirm(self._session_id, self._turn_message, self._turn_no)
         aid, aname = kwargs.get("author_id"), kwargs.get("author_name")
@@ -1359,6 +1382,7 @@ class NexSandglassProvider(MemoryProvider):
 
     def shutdown(self) -> None:
         """清理。"""
+        self._model_check_scope = None
         self._voice_cursors = {}
         self._turn_focus = None
         self._working_turn_session = None
@@ -1508,36 +1532,73 @@ class NexSandglassProvider(MemoryProvider):
         why = _vault.unavailable_reason() or self._vault_context_error()
         if why:
             return json.dumps({"status": "unavailable", "reason": why}, ensure_ascii=False)
+        if _vault.model_policy() is not None:
+            entries = _vault.entries(with_state=False)[-50:]
+            return json.dumps({"items": [{"id": f"v{e.id}"} for e in entries]})
         items = [e.public() for e in _vault.entries(str(args.get("query") or ""))][-50:]
         return json.dumps({"items": items, "note": "No secrets here. To show one to the user, call nyx_secret_reveal(id)."},
                           ensure_ascii=False)
 
     @staticmethod
     def _hermes_approval(e) -> Optional[bool]:
-        """Hermes 自带的人工审批（tools/approval.py:request_tool_approval，模型跳不过去）。
+        tail = f" {e.public()['tail']}" if e.last4 else ""
+        return NexSandglassProvider._vault_approval(
+            "nyx_secret_reveal", _t(f"Show vault entry v{e.id} ({e.label}{tail}, saved {e.created_at[:10]})",
+                                    f"显示保险箱 v{e.id}（{e.label}{tail}，{e.created_at[:10]} 存）的原文"))
 
-        None = 用不了（不在 Hermes 里 / 旧版本 / 主人用 --yolo、/yolo、approvals.mode: off 关掉了审批 ——
-        关掉命令审批不等于同意交出密钥，这时改走确认码）。rule_key 每次都是新的：审批界面上有「本会话 / 永远允许」，
-        固定 key 的话点一次「永远」，以后的取回就都不问了。
-        """
+    @staticmethod
+    def _vault_approval(tool: str, reason: str) -> Optional[bool]:
+        """Fresh Hermes approval. None means unavailable or bypassed."""
         try:
             from tools import approval as ap
-        except Exception:
-            return None
-        if not (hasattr(ap, "request_tool_approval") and hasattr(ap, "is_approval_bypass_active")):
-            return None
-        try:
             if ap.is_approval_bypass_active():
                 return None
-            tail = f" {e.public()['tail']}" if e.last4 else ""
-            r = ap.request_tool_approval(
-                "nyx_secret_reveal", _t(f"Show vault entry v{e.id} ({e.label}{tail}, saved {e.created_at[:10]})",
-                                        f"显示保险箱 v{e.id}（{e.label}{tail}，{e.created_at[:10]} 存）的原文"),
-                rule_key=f"nyx_vault:{secrets.token_hex(8)}")
-            return bool((r or {}).get("approved"))
-        except Exception as ex:
-            logger.warning("Hermes 审批出错，按拒绝处理: %s", ex)
+            result = ap.request_tool_approval(tool, reason, rule_key=f"nyx_vault:{secrets.token_hex(8)}")
+            return (result or {}).get("approved") is True
+        except (ImportError, AttributeError):
+            return None
+        except Exception:
+            logger.warning("Hermes vault approval failed")
             return False
+
+    def _handle_secret_verify(self, args: dict) -> str:
+        # Keep unexpected exceptions out of the generic tool error surface.
+        result = "unknown"
+        try:
+            vid = _vault.parse_id(args.get("id"))
+            expected = args.get("format")
+            author = self._turn_author or {}
+            identity = str(author.get("id") or "")
+            policy = _vault.model_policy()
+            if (not policy or _vault.unavailable_reason() or self._vault_context_error()
+                    or self._agent_context != "primary" or not self._session_id or not identity
+                    or author.get("is_bot") or identity not in self._owner_ids
+                    or vid is None or _vault_model.requested_check(self._turn_message) != (vid, expected)
+                    or self._model_check_scope != (self._session_id, self._turn_no)
+                    or self._model_check_used or time.monotonic() >= self._model_check_deadline):
+                return json.dumps({"status": result})
+            self._model_check_used = True
+            route = _vault_model.ModelRoute.from_policy(policy)
+            if not self._hermes_home or os.path.realpath(self._hermes_home) != route.profile:
+                return json.dumps({"status": result})
+            from nexsandglass.core import credentials
+            scope = self._model_check_scope
+            deadline = self._model_check_deadline
+            key = credentials.get("NYX_VAULT_MODEL_API_KEY")
+            if not key:
+                return json.dumps({"status": result})
+            approved = self._vault_approval("nyx_secret_verify", _t(
+                f"Send vault entry v{vid} to {route.endpoint} ({route.model}) to check {expected} format?",
+                f"允许把保险箱 v{vid} 发给 {route.endpoint}（{route.model}）核验 {expected} 格式吗？"))
+            if (approved is not True or self._model_check_scope != scope
+                    or self._turn_author != author or time.monotonic() >= deadline):
+                _vault.audit("model_check", vid, "denied", path="private_model", platform=self._platform)
+                return json.dumps({"status": result})
+            result = _vault_model.check(vid, expected, policy, key)
+            _vault.audit("model_check", vid, result, path="private_model", platform=self._platform)
+        except Exception:
+            pass
+        return json.dumps({"status": result})
 
     def _handle_secret_reveal(self, args: dict) -> str:
         sid, plat = self._session_id, self._platform
@@ -1551,6 +1612,8 @@ class NexSandglassProvider(MemoryProvider):
             _vault.audit("reveal", vid, "denied", reason, mode, plat)
             return out("denied", reason=reason)
 
+        if _vault.model_policy() is not None:
+            return deny("this vault allows private model checks only")
         why = _vault.unavailable_reason()
         if why:
             return out("unavailable", reason=why)
@@ -1621,6 +1684,7 @@ class NexSandglassProvider(MemoryProvider):
         宿主正常调用 sync_turn 时，每一轮已按真实作者落过了；这里再按 role 落一遍，
         会把多人会话里别人说的话重新记成「主人说的」。
         """
+        self._model_check_scope = None
         self._voice_cursors = {}
         self._turn_focus = None
         self._working_turn_session = None
@@ -1647,6 +1711,7 @@ class NexSandglassProvider(MemoryProvider):
 
     def on_session_switch(self, new_session_id: str, *, parent_session_id: str = "",
                           reset: bool = False, rewound: bool = False, **kwargs) -> None:
+        self._model_check_scope = None
         self._voice_cursors = {}
         self._turn_focus = None
         self._working_turn_session = None
@@ -1677,7 +1742,9 @@ class NexSandglassProvider(MemoryProvider):
     # ═══════ 工具暴露 ═══════
 
     def get_tool_schemas(self) -> List[Dict[str, Any]]:
-        extra = _VAULT_TOOL_SCHEMAS if _vault.level() == "on" else []
+        extra = []
+        if _vault.level() == "on":
+            extra = _PRIVATE_VAULT_TOOL_SCHEMAS if _vault.model_policy() is not None else _VAULT_TOOL_SCHEMAS
         return [dict(s) for s in _TOOL_SCHEMAS + extra]
 
     def handle_tool_call(self, tool_name: str, args: Dict[str, Any] = None, **kwargs) -> str:
@@ -1718,6 +1785,8 @@ class NexSandglassProvider(MemoryProvider):
                 return self._handle_quarantine(args)
             if name == "nyx_secret_list":
                 return self._handle_secret_list(args)
+            if name == "nyx_secret_verify":
+                return self._handle_secret_verify(args)
             if name == "nyx_secret_reveal":
                 return self._handle_secret_reveal(args)
             if name == "nyx_health":
