@@ -212,3 +212,53 @@ def test_relative_facts_are_not_the_users_beliefs(env):  # noqa: F811
     assert lives == ["杭州"] and "恐龙" not in likes
     mom = json.loads(p.handle_tool_call("nyx_belief", {"subject": "user's mother", "relation": "lives_in"}))["facts"]
     assert [f["object"] for f in mom] == ["青岛"]
+
+
+def test_system_prompt_waits_for_short_profile_warmup(env, monkeypatch):
+    """The first prompt should include the new fact when warm-up yields the lock."""
+    import threading
+    from nexsandglass.core import memid
+    from nexsandglass.runtime.host_context import personal_sections
+
+    memid.allocate("我对花生过敏。", sender="user")
+    requested = threading.Event()
+    lock = threading.Lock()
+    lock.acquire()
+
+    class ObservedLock:
+        def acquire(self, blocking=True, timeout=-1):
+            if not blocking or timeout == 0:
+                return False
+            requested.set()
+            return lock.acquire(blocking, timeout)
+
+        def release(self):
+            lock.release()
+
+    def finish_warmup():
+        requested.wait(1)
+        lock.release()
+
+    monkeypatch.setattr(profile, "_REFRESH_LOCK", ObservedLock())
+    worker = threading.Thread(target=finish_warmup)
+    worker.start()
+    try:
+        sections = personal_sections(source="profile")
+        assert any("花生过敏" in item.text for section in sections for item in section.items)
+    finally:
+        requested.set()
+        worker.join()
+
+
+def test_system_profile_busy_falls_back_to_last_completed_view(env, monkeypatch):
+    from nexsandglass.core import memid
+    from nexsandglass.runtime.host_context import personal_sections
+    memid.allocate("我对花生过敏。", sender="user")
+    profile.refresh()
+    class BusyLock:
+        def acquire(self, blocking=True, timeout=-1):
+            assert blocking and 0 < timeout <= 0.05
+            return False
+    monkeypatch.setattr(profile, "_REFRESH_LOCK", BusyLock())
+    sections = personal_sections(source="profile")
+    assert any("花生过敏" in item.text for section in sections for item in section.items)

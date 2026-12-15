@@ -110,12 +110,14 @@ _REFRESH_LOCK = threading.Lock()
 BATCH = 2000                     # 会话开始时最多补这么多条；剩下的由后台预热线程补完（provider._warm）
 
 
-def refresh(conn: Optional[sqlite3.Connection] = None, max_rows: Optional[int] = None, wait: bool = True) -> int:
+def refresh(conn: Optional[sqlite3.Connection] = None, max_rows: Optional[int] = None, wait: bool = True,
+            *, lock_timeout: float = -1) -> int:
     """把水位线之后用户说的话分类进画像。返回新收进的条数。
 
     max_rows：这一次最多看多少条（None = 全部）。wait=False：别的线程正在补就直接返回，不等。
+    lock_timeout 只限定等锁的时间（秒），不改变单批处理量和 SQLite 超时。
     """
-    if not _REFRESH_LOCK.acquire(blocking=wait):
+    if not _REFRESH_LOCK.acquire(timeout=lock_timeout if wait else 0):
         return 0
     try:
         return _refresh(conn, max_rows)

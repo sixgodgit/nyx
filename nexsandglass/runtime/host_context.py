@@ -131,7 +131,9 @@ def personal_sections(*, voice: bool = False, deadline: float | None = None, sou
     got = {kind: [] for kind in profile.KINDS}
     if source != "followups":
         if deadline is None:
-            profile.refresh(max_rows=profile.BATCH, wait=False)
+            # A short warm-up may still own the projection lock after the
+            # journal write has completed. Keep a bound for long backfills.
+            profile.refresh(max_rows=profile.BATCH, lock_timeout=0.05)
         else:
             profile.refresh_ready(deadline=deadline)
         got = profile.items()
