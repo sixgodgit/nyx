@@ -256,8 +256,25 @@ def main(argv=None) -> int:
     p.add_argument("-n", type=int, default=30)
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_audit)
+    sub.add_parser("doctor", help="Check isolated service without decrypting an entry")
     args = ap.parse_args(argv)
-    return args.fn(args)
+    from nexsandglass.core import vault_client
+    if args.cmd == "doctor":
+        try:
+            report = vault_client.request("doctor")
+            print(json.dumps(report))
+            return 0
+        except vault_client.Unavailable:
+            print("Vault service not ready. Check UID, profile, store and local key/database isolation.", file=sys.stderr)
+            return 1
+    if vault_client.configured() and args.cmd not in ("list", "status", "show"):
+        print("Service mode requires the independent vault operator.", file=sys.stderr)
+        return 1
+    try:
+        return args.fn(args)
+    except _vault().VaultError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

@@ -18,11 +18,13 @@ Hermes 自己的会话记录（~/.hermes 下）不归 nyx 管，这里不碰。
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import re
 import sqlite3
+import time
 from collections import Counter
 from typing import Dict, List, Optional
 
@@ -334,7 +336,7 @@ def _walk(nb: str):
             yield root, name
 
 
-def _to_vault(jp: str, mode: str, apply: bool) -> int:
+def _to_vault(jp: str, mode: str, apply: bool, service_ids=None) -> int:
     """--to-vault（v7.15.0）：主人在日志里说过的密钥先收进保险箱（只收，不改写；改写由下面的各步按编号统一做）。
 
     先单独收一遍、之后每一步都只查不收：日志和中枢必须拿到同一个编号，否则两边正文对不上（hub_vs_journal 会红）。
@@ -342,6 +344,7 @@ def _to_vault(jp: str, mode: str, apply: bool) -> int:
     """
     from nexsandglass.core import secret_vault
     n = 0
+    batch = []
     for r in memid.parse_journal_records(jp):
         if memid.is_redacted(r) or r.get("sender") != "user":
             continue
@@ -349,8 +352,29 @@ def _to_vault(jp: str, mode: str, apply: bool) -> int:
             n += sum(1 for f in secret_filter.scrub(r["text"], mode).findings if secret_vault.wants(f.kind, f.label))
             continue
         col = secret_vault.Collector()
-        col.finish(secret_filter.scrub(r["text"], mode, vault=col).text)
-        n += len(col.ids)
+
+        def collect(kind, label, value):
+            nonlocal n
+            if not secret_vault.wants(kind, label):
+                return None
+            n += 1
+            if service_ids is not None:
+                digest = hashlib.sha256(value.encode()).digest()
+                if digest in service_ids:
+                    return service_ids[digest]
+                # Pace offline imports to the same rolling quota as live ingestion.
+                if len(batch) == 30:
+                    time.sleep(max(0, batch[-1] + 60 - time.monotonic()))
+                    batch.clear()
+            vid = col(kind, label, value)
+            if vid is None:
+                raise RuntimeError("保险箱写入失败，原始记录未改写。已入库的编号保留，修复后可重试。")
+            if service_ids is not None:
+                service_ids[digest] = vid
+                batch.append(time.monotonic())
+            return vid
+
+        col.finish(secret_filter.scrub(r["text"], mode, vault=collect).text)
     return n
 
 
@@ -365,12 +389,21 @@ def run(apply: bool = False, mode: str = "on", journal_path: str = None, to_vaul
     report = {"applied": apply, "mode": mode, "data_dir": nb, "stores": stores, "report_only": [], "errors": [],
               "derived_copies_removed": []}
     vault = None
+    service_ids = None
     if to_vault:
         from nexsandglass.core import secret_vault
         why = secret_vault.unavailable_reason()
         if why:
             raise RuntimeError(f"保险箱用不了：{why}")
-        vault = secret_vault.Collector(only_lookup=True)
+        if secret_vault.vault_client.configured():
+            # The service never exposes a lookup API. Reuse acknowledged IDs only
+            # within this scrub, so journal and database get identical placeholders.
+            service_ids = {}
+
+            def vault(kind, label, value):
+                return service_ids.get(hashlib.sha256(value.encode()).digest())
+        else:
+            vault = secret_vault.Collector(only_lookup=True)
 
     def add(name, r):
         if r and r.get("found"):
@@ -381,7 +414,7 @@ def run(apply: bool = False, mode: str = "on", journal_path: str = None, to_vaul
     cap: list = []                                # 隐去的原文：只在内存里，拿去别处按字面找
     with memid.journal_lock(jp):
         if to_vault:
-            report["to_vault"] = _to_vault(jp, mode, apply)
+            report["to_vault"] = _to_vault(jp, mode, apply, service_ids)
         # 1. 日志格式的文件
         for root, name in _walk(nb):
             p = os.path.join(root, name)

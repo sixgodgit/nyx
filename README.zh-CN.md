@@ -19,8 +19,8 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 它保留带来源的记录，按需找回有日期的证据，并追踪事实和偏好的变化。
 默认安装**零运行时依赖**，记录记忆不需要大模型或 API key。
 
-> **当前版本：[7.29.0](https://github.com/sixgodgit/nyx/releases/tag/v7.29.0)。**
-> 新增可选的 Hermes 私有凭证格式核验。获准模型可以看到凭证，聊天只收到固定结果。
+> **当前版本：[7.30.0](https://github.com/sixgodgit/nyx/releases/tag/v7.30.0)。**
+> 新增可选的 [Linux 独立保险箱服务](https://github.com/sixgodgit/nyx/blob/main/docs/vault-service.md)。密钥与 Hermes 分离，核验需要独立审批。删除先隔离七天，期满仍可恢复，不自动清空。
 > [查看完整更新](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)。
 
 <a id="quick-start"></a>

@@ -1,0 +1,34 @@
+[Unit]
+Description=Nyx private vault
+After=network.target
+
+[Service]
+Type=simple
+User=nyx-vault
+Group=nyx-vault
+UMask=0077
+# Replace numeric UIDs, profile, client store and model route before installation.
+ExecStart=/opt/nyx-vault/bin/python -I -m nexsandglass.vault_service serve \
+  --name personal --client-uid 1201 --admin-uid 1202 \
+  --root /var/lib/nyx-vault --key /etc/nyx-vault/vault.key --api-key /etc/nyx-vault/provider.key \
+  --profile /srv/hermes/profile --client-store /srv/hermes/memory \
+  --endpoint https://models.example/v1/chat/completions --model approved-model
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/nyx-vault
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LimitCORE=0
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

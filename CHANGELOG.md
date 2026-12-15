@@ -5,6 +5,15 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.30.0 (2026-12-15) — Isolated Linux vault service
+
+- The opt-in service keeps the encrypted database, master key and provider key under a dedicated Linux account. Hermes and the operator use separate UIDs. The service verifies both peers and exposes no plaintext read command.
+- Each format check requires a one-use operator grant and Hermes approval. The pinned model receives the credential. Chat receives only a fixed verdict.
+- Quarantined credentials retain their IDs and ciphertext. Permanent deletion needs a matching receipt and explicit operator confirmation after at least seven days. The service never expires entries into deletion.
+- The client can check its configuration without decrypting an entry. Bulk imports stop before rewriting the source if storage fails. Existing local vaults retain their original deletion behavior until migrated.
+
+Read the [deployment and trust requirements](https://github.com/sixgodgit/nyx/blob/v7.30.0/docs/vault-service.md) before enabling the service. An upgrade alone does not move credentials or change the active backend.
+
 ### v7.29.0 (2026-12-14) — Private vault format checks
 
 - Adds an opt-in model-only policy for an encrypted-file vault. Once enabled, Nyx's terminal and chat

@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
-from nexsandglass.core import settings as _settings
+from nexsandglass.core import settings as _settings, vault_client
 from nexsandglass.core.lang import is_zh, t
 
 logger = logging.getLogger(__name__)
@@ -59,6 +59,11 @@ CREATE TABLE IF NOT EXISTS secrets (
     ct               BLOB,
     revealed         INTEGER NOT NULL DEFAULT 0,
     last_revealed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS vault_holds (
+    vid INTEGER PRIMARY KEY,
+    deadline INTEGER NOT NULL,
+    receipt TEXT NOT NULL UNIQUE
 );
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit (
@@ -153,6 +158,8 @@ def backend() -> Optional[str]:
 
     auto 不先选钥匙串：网关多在无桌面的机器上跑，而桌面上后台线程碰钥匙串可能弹授权框、卡住写入。
     """
+    if vault_client.configured():
+        return "service"
     want = (os.environ.get("NYX_VAULT_BACKEND") or "auto").strip().lower()
     if want == "keyring":
         return "keyring" if _keyring() is not None else None
@@ -167,6 +174,13 @@ def unavailable_reason() -> str:
     if level() != "on":
         return t("off (turn it on with NYX_VAULT=on, or vault: on in hermes memory setup)",
                  "没开（NYX_VAULT=on 或 hermes memory setup 里的 vault 才开）")
+    if vault_client.configured():
+        try:
+            vault_client.request("doctor")
+        except vault_client.Unavailable:
+            return t("Vault service unavailable or client isolation check failed",
+                     "保险箱服务不可用，或客户端隔离检查失败")
+        return ""
     if backend() is None:
         want = (os.environ.get("NYX_VAULT_BACKEND") or "auto").strip().lower()
         if want == "keyring":
@@ -289,6 +303,8 @@ def _setup(c: sqlite3.Connection) -> None:
 
 
 def _open() -> sqlite3.Connection:
+    if vault_client.configured():
+        raise VaultError("Local vault access disabled in service mode")
     from nexsandglass.core import sqlite_open
     c = sqlite_open.connect(db_path(), setup=_setup)
     try:
@@ -333,7 +349,15 @@ def wants(kind: str, label: str) -> bool:
 
 def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
     """收进保险箱，返回编号；同一个值返回已有编号。没开 / 不收 / 出错返回 None（出错只记日志，不挡写入）。"""
-    if not value or not wants(kind, label) or not enabled():
+    if not value or not wants(kind, label) or level() != "on":
+        return None
+    if vault_client.configured():
+        try:
+            return vault_client.request("put", kind=kind, value=value)["id"]
+        except vault_client.Unavailable:
+            logger.warning("[vault] service refused storage; value redacted")
+            return None
+    if not enabled():
         return None
     try:
         with _lock:
@@ -341,6 +365,7 @@ def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
             try:
                 c.execute("BEGIN IMMEDIATE")
                 private = _model_policy(c) is not None
+                service = c.execute("SELECT 1 FROM meta WHERE k='custody'").fetchone() is not None
                 if private and backend() != "file":
                     raise VaultError("Private model checking requires an encrypted-file vault")
                 enc, mac_key, be = _keys(create=True)
@@ -348,6 +373,11 @@ def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
                 m = _mac(mac_key, value)
                 row = c.execute("SELECT id FROM secrets WHERE mac=?", (m,)).fetchone()
                 if row:
+                    if c.execute("SELECT 1 FROM vault_holds WHERE vid=?", (row[0],)).fetchone():
+                        return None
+                    if service:
+                        c.execute("INSERT INTO audit(ts,vid,action,path,outcome) VALUES(?,?, 'put','service','ok')",
+                                  (_now(), row[0]))
                     c.commit()
                     return int(row[0])
                 cur = c.execute(
@@ -361,6 +391,9 @@ def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
                     c.execute("UPDATE secrets SET nonce=?, ct=? WHERE id=?", (nonce, ct, vid))
                 else:
                     _keyring().set_password(_service(), f"v{vid}", value)
+                if service:
+                    c.execute("INSERT INTO audit(ts,vid,action,path,outcome) VALUES(?,?, 'put','service','ok')",
+                              (_now(), vid))
                 c.commit()
                 return vid
             except BaseException:
@@ -375,7 +408,7 @@ def put(kind: str, label: str, value: str, context: str = "") -> Optional[int]:
 
 def lookup(value: str) -> Optional[int]:
     """已有的编号（不新增）。给助手回复用：刚取回过的值出现在回复里，占位符也带上编号。"""
-    if not value or level() != "on" or not os.path.exists(db_path()):
+    if vault_client.configured() or not value or level() != "on" or not os.path.exists(db_path()):
         return None
     try:
         with _lock:
@@ -405,7 +438,7 @@ class Collector:
 
     def finish(self, text: str) -> None:
         """每条补一段上下文：隐去之后的那条消息里，占位符前后各 40 个字（列表里认出是哪一把用）。"""
-        if self.only_lookup or not self.ids:
+        if self.only_lookup or not self.ids or vault_client.configured():
             return
         try:
             with _lock:
@@ -474,6 +507,17 @@ def parse_id(v) -> Optional[int]:
 
 
 def entries(query: str = "", with_state: bool = True, vid: Optional[int] = None) -> List[Entry]:
+    if vault_client.configured():
+        ids = []
+        try:
+            while True:
+                batch = vault_client.request("list", after=ids[-1] if ids else 0)["ids"]
+                ids.extend(batch)
+                if len(batch) < 500:
+                    break
+        except vault_client.Unavailable:
+            raise VaultError("Vault service unavailable") from None
+        return [Entry(i, "", "", "", "", "", 0, None) for i in ids if vid is None or i == vid]
     if not os.path.exists(db_path()):
         return []
     sql = "SELECT id, kind, label, last4, context, created_at, revealed, last_revealed_at FROM secrets"
@@ -510,6 +554,9 @@ def _model_policy(c: sqlite3.Connection) -> Optional[str]:
 
 def model_policy() -> Optional[str]:
     """The presence of a persisted policy disables public plaintext access."""
+    if vault_client.configured():
+        # Keep reveal closed even when the daemon cannot be reached.
+        return "service"
     if not os.path.exists(db_path()):
         return None
     with _lock:
@@ -529,6 +576,8 @@ def set_model_policy(policy: str) -> None:
         try:
             with c:
                 c.execute("BEGIN IMMEDIATE")
+                if c.execute("SELECT 1 FROM meta WHERE k='custody'").fetchone():
+                    raise VaultError("Service policy is pinned")
                 if c.execute("SELECT 1 FROM secrets WHERE backend <> 'file' LIMIT 1").fetchone():
                     raise VaultError(t("This vault has system keychain entries", "该保险箱包含系统钥匙串条目"))
                 _check_key(c, _subkeys(_master_key(create=False))[1], write=False)
@@ -571,7 +620,8 @@ def get(vid: int) -> str:
 
 
 def _decrypt_entry(c: sqlite3.Connection, vid: int, *, file_only: bool = False) -> str:
-    row = c.execute("SELECT kind, backend, nonce, ct FROM secrets WHERE id=?", (vid,)).fetchone()
+    row = c.execute("SELECT kind, backend, nonce, ct FROM secrets WHERE id=? AND id NOT IN "
+                    "(SELECT vid FROM vault_holds)", (vid,)).fetchone()
     if row is None:
         raise VaultError(f"保险箱里没有 v{vid}")
     kind, be, nonce, ct = row
@@ -612,6 +662,8 @@ def mark_revealed(vid: int) -> None:
 
 def delete(vids: List[int]) -> int:
     """Permanently delete the selected IDs and retain any failed item for retry."""
+    if vault_client.configured():
+        raise VaultError("Use the independent vault operator for quarantine and deletion")
     if not vids or not os.path.exists(db_path()):
         return 0
     removed = 0
@@ -623,6 +675,8 @@ def delete(vids: List[int]) -> int:
                 # Serialize the external delete and audit with other writers.
                 with c:
                     c.execute("BEGIN IMMEDIATE")
+                    if c.execute("SELECT 1 FROM meta WHERE k='custody'").fetchone():
+                        raise VaultError("Service vault requires quarantine and operator confirmation")
                     row = c.execute("SELECT backend FROM secrets WHERE id=?", (vid,)).fetchone()
                     if row is None:
                         continue
@@ -667,6 +721,8 @@ def _delete_keyring_item(vid: int) -> bool:
 
 def gc(min_age: int = GC_MIN_AGE) -> List[int]:
     """Preview IDs with no known memory reference. This operation is read-only."""
+    if vault_client.configured():
+        return []
     if not os.path.exists(db_path()):
         return []
     cutoff = (datetime.now() - timedelta(seconds=min_age)).isoformat(timespec="seconds")
@@ -684,6 +740,8 @@ def gc(min_age: int = GC_MIN_AGE) -> List[int]:
 
 def wipe() -> Optional[str]:
     """删掉的密文不留在空闲页里。"""
+    if vault_client.configured():
+        return "Service vault maintenance requires the operator"
     if not os.path.exists(db_path()):
         return None
     from nexsandglass.core import sqlite_open
@@ -703,6 +761,8 @@ def rekey() -> int:
         new_enc, new_mac = _subkeys(new)
         c = _open()
         try:
+            if c.execute("SELECT 1 FROM meta WHERE k='custody'").fetchone():
+                raise VaultError("Service vault keys require offline maintenance")
             _check_key(c, old_mac, write=False)
             rows = c.execute("SELECT id, kind, nonce, ct FROM secrets WHERE backend='file'").fetchall()
             for vid, kind, nonce, ct in rows:
@@ -768,6 +828,8 @@ def status() -> dict:
     out = {"level": level(), "backend": be,
            "reveal": "model-only" if model_policy() is not None else reveal_mode(), "kinds": kinds(), "db": db_path(),
            "enabled": enabled(), "reason": unavailable_reason(), "hook": hook_registered()}
+    if be == "service":
+        out["db"] = "isolated service"
     if be == "file":
         p = key_path()
         env = _env_key()
@@ -790,6 +852,8 @@ def status() -> dict:
 
 def audit(action: str, vid: Optional[int], outcome: str, reason: str = "", path: str = "", platform: str = "") -> None:
     """只记发生了什么；永远不记原文。"""
+    if vault_client.configured():
+        return  # Service records its own events and accepts no client log text.
     try:
         with _lock:
             c = _open()
@@ -804,6 +868,8 @@ def audit(action: str, vid: Optional[int], outcome: str, reason: str = "", path:
 
 
 def audit_rows(limit: int = 50) -> List[dict]:
+    if vault_client.configured():
+        return []
     if not os.path.exists(db_path()):
         return []
     with _lock:

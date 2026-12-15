@@ -19,9 +19,10 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.29.0](https://github.com/sixgodgit/nyx/releases/tag/v7.29.0).**
-> Adds optional private vault format checks for Hermes. The approved model sees the credential and
-> the chat receives a fixed verdict. [Read the changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md).
+> **Current release: [7.30.0](https://github.com/sixgodgit/nyx/releases/tag/v7.30.0).**
+> The optional [Linux vault service](https://github.com/sixgodgit/nyx/blob/main/docs/vault-service.md)
+> separates keys from Hermes, requires independent approval for private model checks, and gives
+> operators at least seven days to restore a quarantined credential. Nothing expires into automatic deletion.
 
 <a id="quick-start"></a>
 

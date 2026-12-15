@@ -1,5 +1,7 @@
 # Secret vault (option 3)
 
+> This page describes the original local backend. The optional [Linux service](vault-service.md) uses separate system accounts, private model checks and a seven-day minimum deletion hold.
+
 **English** | [简体中文](secret-vault.zh-CN.md)
 
 > Status: **implemented, v7.15.0**. Based on the nyx source and the hermes-agent 0.19.0 source; Hermes line numbers below refer to 0.19.0.

@@ -1578,24 +1578,43 @@ class NexSandglassProvider(MemoryProvider):
                     or self._model_check_used or time.monotonic() >= self._model_check_deadline):
                 return json.dumps({"status": result})
             self._model_check_used = True
+            from nexsandglass.core import vault_client
+            remote = vault_client.configured()
+            if remote:
+                policy = vault_client.request("doctor")["policy"]
             route = _vault_model.ModelRoute.from_policy(policy)
             if not self._hermes_home or os.path.realpath(self._hermes_home) != route.profile:
                 return json.dumps({"status": result})
             from nexsandglass.core import credentials
             scope = self._model_check_scope
             deadline = self._model_check_deadline
-            key = credentials.get("NYX_VAULT_MODEL_API_KEY")
-            if not key:
-                return json.dumps({"status": result})
-            approved = self._vault_approval("nyx_secret_verify", _t(
+            reason = _t(
                 f"Send vault entry v{vid} to {route.endpoint} ({route.model}) to check {expected} format?",
-                f"允许把保险箱 v{vid} 发给 {route.endpoint}（{route.model}）核验 {expected} 格式吗？"))
-            if (approved is not True or self._model_check_scope != scope
-                    or self._turn_author != author or time.monotonic() >= deadline):
-                _vault.audit("model_check", vid, "denied", path="private_model", platform=self._platform)
+                f"允许把保险箱 v{vid} 发给 {route.endpoint}（{route.model}）核验 {expected} 格式吗？")
+            if remote:
+                ticket = vault_client.request("begin", vid=vid, fmt=expected, policy=policy)
+                receipt = ticket["receipt"]
+                reason += _t(f" First approve {receipt} on the independent console.",
+                             f" 请先在独立管理终端批准 {receipt}。")
+            else:
+                key = credentials.get("NYX_VAULT_MODEL_API_KEY")
+                if not key:
+                    return json.dumps({"status": result})
+            approved = self._vault_approval("nyx_secret_verify", reason)
+            if (approved is not True or self._model_check_scope != scope or self._turn_author != author
+                    or identity not in self._owner_ids or self._vault_context_error()
+                    or time.monotonic() >= deadline):
+                if remote:
+                    vault_client.request("cancel", capability=ticket["capability"])
+                else:
+                    _vault.audit("model_check", vid, "denied", path="private_model", platform=self._platform)
                 return json.dumps({"status": result})
-            result = _vault_model.check(vid, expected, policy, key)
-            _vault.audit("model_check", vid, result, path="private_model", platform=self._platform)
+            if remote:
+                status = vault_client.request("finish", capability=ticket["capability"])["status"]
+                result = status if status in ("pass", "fail") else "unknown"
+            else:
+                result = _vault_model.check(vid, expected, policy, key)
+                _vault.audit("model_check", vid, result, path="private_model", platform=self._platform)
         except Exception:
             pass
         return json.dumps({"status": result})

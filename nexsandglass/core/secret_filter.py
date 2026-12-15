@@ -39,6 +39,9 @@ def has_mark(text: Optional[str]) -> bool:
 
 
 def level() -> str:
+    from . import vault_client
+    if vault_client.configured():
+        return "on"
     v = (os.environ.get("NYX_SECRET_FILTER") or "on").strip().lower()
     return v if v in ("on", "tokens", "off") else "on"
 
@@ -148,6 +151,9 @@ class Result:
 
 
 def _mark(label: str, value: str, tail: bool, vid: Optional[int] = None) -> str:
+    from . import vault_client
+    if vault_client.configured():
+        tail = False
     v = re.sub(r"[^A-Za-z0-9]", "", value)          # 末 4 位只取字母数字：不把引号、逗号带进占位符
     return (f"{MARK}{label}" + (f" …{v[-4:]}" if tail and len(v) >= 12 else "")
             + (f" #v{vid}" if vid is not None else "") + "]")
