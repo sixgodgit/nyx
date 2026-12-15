@@ -19,9 +19,9 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 它保留带来源的记录，按需找回有日期的证据，并追踪事实和偏好的变化。
 默认安装**零运行时依赖**，记录记忆不需要大模型或 API key。
 
-> **当前版本：[7.30.0](https://github.com/sixgodgit/nyx/releases/tag/v7.30.0)。**
-> 新增可选的 [Linux 独立保险箱服务](https://github.com/sixgodgit/nyx/blob/main/docs/vault-service.md)。密钥与 Hermes 分离，核验需要独立审批。删除先隔离七天，期满仍可恢复，不自动清空。
-> [查看完整更新](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)。
+> **当前版本：[7.30.1](https://github.com/sixgodgit/nyx/releases/tag/v7.30.1)。**
+> Agent 可用 `hermes nyx status --json` 检查当前档案。需要独立保险箱时加上 `--require-isolated`。
+> [部署预检说明](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md)
 
 <a id="quick-start"></a>
 
@@ -168,6 +168,9 @@ API 密钥保存在 `.env`。
 
 独立 Python／MCP 使用时，对应的环境选项包括 `NEXSANDBASE_HOME`、`NYX_EMBED`、
 `NYX_CONTEXT_TOKENS`、`NYX_RESPONSE_LANGUAGE` 和 `NYX_LANG`。
+
+安装或升级前，先让 Agent 执行 `hermes nyx status --json`。独立环境用 `python -m nexsandglass status --json`。
+预检不打开本地数据库。要确认真实召回效果，还需要在宿主内验证。
 
 ```bash
 hermes nyx doctor

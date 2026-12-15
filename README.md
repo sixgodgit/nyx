@@ -19,10 +19,9 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.30.0](https://github.com/sixgodgit/nyx/releases/tag/v7.30.0).**
-> The optional [Linux vault service](https://github.com/sixgodgit/nyx/blob/main/docs/vault-service.md)
-> separates keys from Hermes, requires independent approval for private model checks, and gives
-> operators at least seven days to restore a quarantined credential. Nothing expires into automatic deletion.
+> **Current release: [7.30.1](https://github.com/sixgodgit/nyx/releases/tag/v7.30.1).**
+> Agents can now run `hermes nyx status --json` to check the selected profile before setup.
+> Use `--require-isolated` to verify the Linux vault service. [Deployment checks](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md)
 
 <a id="quick-start"></a>
 
@@ -172,6 +171,10 @@ and API secrets in `.env`.
 
 For standalone Python/MCP, the corresponding environment options include `NEXSANDBASE_HOME`,
 `NYX_EMBED`, `NYX_CONTEXT_TOKENS`, `NYX_RESPONSE_LANGUAGE` and `NYX_LANG`.
+
+For a deployment check without opening local databases, run `hermes nyx status --json`.
+Standalone installations can use `python -m nexsandglass status --json`. A successful preflight
+still leaves live recall and model behavior to be tested.
 
 ```bash
 hermes nyx doctor

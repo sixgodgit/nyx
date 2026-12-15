@@ -75,6 +75,12 @@ TOOLS = {
 _SUBCOMMANDS = {"search", "show", "forget", "restore", "edit"}
 
 
+def add_status_arguments(parser):
+    parser.add_argument("--json", action="store_true", help="emit nyx.status.v1")
+    parser.add_argument("--probe-service", action="store_true", help="contact the configured local vault service")
+    parser.add_argument("--require-isolated", action="store_true", help="require a verified isolated service")
+
+
 def register_cli(subparser) -> None:
     subs = subparser.add_subparsers(dest="nyx_command", metavar="{" + ",".join([*TOOLS, "status"]) + "}")
     for name, (_, help_) in TOOLS.items():
@@ -83,7 +89,8 @@ def register_cli(subparser) -> None:
         # 所以这一层不认任何选项：前缀字符设成一个不会出现的字符，-h 也就不是这里的帮助了
         p = subs.add_parser(name, help=_t(*help_), add_help=False, prefix_chars="\x01")
         p.add_argument("nyx_args", nargs=argparse.REMAINDER)
-    subs.add_parser("status", help=_t("version, data directory, vault", "版本、数据目录、保险箱"))
+    status = subs.add_parser("status", allow_abbrev=False, help=_t("version, data directory, vault", "版本、数据目录、保险箱"))
+    add_status_arguments(status)
     subparser.set_defaults(func=nyx_command)
 
 def nyx_command(args) -> int:
@@ -94,6 +101,9 @@ def nyx_command(args) -> int:
                  f"用法：hermes nyx {cmds} …（hermes nyx <子命令> -h 看选项）"))
         return 2
     import nexsandglass_hermes as nh
+    if name == "status" and any(getattr(args, key, False) for key in ("json", "probe_service", "require_isolated")):
+        from nexsandglass import status
+        return status.emit(args, nh.hermes_home() or "")
     data_dir = nh.apply_data_dir()             # 当前 Hermes profile 的 nyx.json 里的 data_dir
     cfg = nh.load_config()
     # 当前 profile 的设置只在这次命令里生效（core/settings.py；不写 os.environ —— v7.17.0）。环境变量 > nyx.json。

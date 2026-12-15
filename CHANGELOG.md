@@ -5,6 +5,15 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.30.1 (2026-12-16) — Deployment preflight for agents
+
+- Adds `hermes nyx status --json`, `nyx status --json` and `python -m nexsandglass status --json` with a versioned report, fixed issue codes and a suggested next step. Existing Hermes text status and doctor commands stay available.
+- Checks environment, profile selection, directory access and vault configuration without opening the local databases. Reports exclude paths, IDs, model endpoints and secret values.
+- Use `--require-isolated` to verify the configured Linux vault service. Missing isolation, conflicting client files, rejected policy or an unreachable service return a nonzero exit code. This release performs no automatic migration or permission changes.
+- The Hermes text startup prompt now waits up to 50 ms for the profile refresh lock during warm-up. A busy index still falls back to the last available profile. Voice deadlines are unchanged.
+
+[Agent guide](https://github.com/sixgodgit/nyx/blob/v7.30.1/docs/agent-status.md)
+
 ### v7.30.0 (2026-12-15) — Isolated Linux vault service
 
 - The opt-in service keeps the encrypted database, master key and provider key under a dedicated Linux account. Hermes and the operator use separate UIDs. The service verifies both peers and exposes no plaintext read command.
