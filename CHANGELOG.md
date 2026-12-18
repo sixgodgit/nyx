@@ -5,6 +5,15 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.32.0 (2026-12-18) — Automated Linux vault deployment
+
+- Adds `nyx vault-setup` for Linux hosts running systemd. The administrator can preview changes and provision separate non-login service and operator accounts with systemd-sysusers.
+- Creates a new encrypted vault or imports an explicitly staged offline snapshot. Existing IDs and ciphertext stay intact. The original snapshot is retained.
+- Verifies the service UID, client profile, operator identity, model policy and deletion hold before binding a client UID. A managed client refuses conflicting overrides and local fallback during an outage.
+- This is a separate administrator operation. Upgrading Nyx alone leaves existing vaults and services in place.
+
+[Deployment guide](https://github.com/sixgodgit/nyx/blob/v7.32.0/docs/agent-vault-setup.md)
+
 ### v7.31.0 (2026-12-18) — Agent-assisted Hermes installation and upgrades
 
 - Preview a release with `nyx setup --dry-run --json`. Use `--apply` to install or upgrade and verify the provider. A second run checks the installation without reinstalling.

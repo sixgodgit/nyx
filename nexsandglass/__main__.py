@@ -10,11 +10,15 @@ def main(argv=None):
     from nexsandglass_hermes.cli import add_status_arguments
     from . import status
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["vault-setup"]:
+        from . import vault_setup
+        return vault_setup.main(args[1:])
     if args[:1] == ["doctor"]:
         from . import doctor
         return doctor.main(args[1:])
     parser = argparse.ArgumentParser(prog="nyx", allow_abbrev=False)
     sub = parser.add_subparsers(required=True)
+    sub.add_parser("vault-setup", help="plan or provision a Linux systemd vault")
     sub.add_parser("doctor", help="run the standalone memory health checks")
     p = sub.add_parser("status", help="inspect deployment readiness", allow_abbrev=False)
     p.add_argument("--hermes-home", default=os.getenv("HERMES_HOME"), help="absolute Hermes profile directory")

@@ -155,7 +155,7 @@ def _vault(report, home, probe):
         key = _key_state(base / "nyx" / "vault.key")
     v.update(local_database=local_db, key_file=key)
     if service:
-        target = os.environ.get("NYX_VAULT_SERVICE", "")
+        target = vault_client.target()
         v["service"] = "unchecked"
         if not enabled:
             issues.append("service_disabled")
