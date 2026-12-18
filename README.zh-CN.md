@@ -19,9 +19,9 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 它保留带来源的记录，按需找回有日期的证据，并追踪事实和偏好的变化。
 默认安装**零运行时依赖**，记录记忆不需要大模型或 API key。
 
-> **当前版本：[7.30.1](https://github.com/sixgodgit/nyx/releases/tag/v7.30.1)。**
-> Agent 可用 `hermes nyx status --json` 检查当前档案。需要独立保险箱时加上 `--require-isolated`。
-> [部署预检说明](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md)
+> **当前版本：[7.31.0](https://github.com/sixgodgit/nyx/releases/tag/v7.31.0)。**
+> Agent 可以预览安装或升级、迁移旧版 Hermes 入口，并验证 Nyx 能否加载。
+> [自动安装与恢复](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md) · [部署预检](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md)
 
 <a id="quick-start"></a>
 
@@ -31,6 +31,17 @@ Nyx 是面向个人 agent 的**本地、单用户长期记忆层**，可以接�
 需要 Python 3.10+。
 
 ### Hermes
+
+**让 Agent 安装或升级**。在当前 Hermes 档案下用 uvx 预览，检查通过后再应用。
+
+```bash
+uvx --from 'nyx-memory==7.31.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.31.0' nyx setup --apply --json
+```
+
+已有记忆、保险箱和数据目录保持原样。应用成功后按提示重启 Hermes。
+
+**手动安装**
 
 ```bash
 hermes plugins install sixgodgit/nyx/hermes-plugin --enable

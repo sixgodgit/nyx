@@ -5,6 +5,15 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.31.0 (2026-12-18) — Agent-assisted Hermes installation and upgrades
+
+- Preview a release with `nyx setup --dry-run --json`. Use `--apply` to install or upgrade and verify the provider. A second run checks the installation without reinstalling.
+- Recognizes the official Hermes launcher and its selected dependencies. Modern Hermes installs a pinned Git revision through its plugin manager. Older hosts use the legacy installer with a staged entry point.
+- Migrates recognized legacy shims and the old provider name. Refuses conflicting providers, custom code, user pins, unsafe profile files and downgrades. Existing memory and vault storage stay in place.
+- Saves private recovery copies and attempts to restore managed profile files on failure. Shared Python dependencies may still need review. The installer never restarts Hermes or enables vault disclosure.
+
+[Agent setup and recovery](https://github.com/sixgodgit/nyx/blob/v7.31.0/docs/agent-setup.md)
+
 ### v7.30.1 (2026-12-16) — Deployment preflight for agents
 
 - Adds `hermes nyx status --json`, `nyx status --json` and `python -m nexsandglass status --json` with a versioned report, fixed issue codes and a suggested next step. Existing Hermes text status and doctor commands stay available.

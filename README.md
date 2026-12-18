@@ -19,9 +19,9 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.30.1](https://github.com/sixgodgit/nyx/releases/tag/v7.30.1).**
-> Agents can now run `hermes nyx status --json` to check the selected profile before setup.
-> Use `--require-isolated` to verify the Linux vault service. [Deployment checks](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md)
+> **Current release: [7.31.0](https://github.com/sixgodgit/nyx/releases/tag/v7.31.0).**
+> Agents can preview an install or upgrade, migrate a legacy Hermes entry and check that Nyx loads.
+> [Agent setup and recovery](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md) · [Deployment checks](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md)
 
 <a id="quick-start"></a>
 
@@ -31,6 +31,17 @@ Choose the integration that runs your agent. The PyPI package is **`nyx-memory`*
 the Python import is **`nexsandglass`**. Requires Python 3.10+.
 
 ### Hermes
+
+**Agent-assisted setup or upgrade**. Use uvx to preview changes for the current Hermes profile, then apply them.
+
+```bash
+uvx --from 'nyx-memory==7.31.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.31.0' nyx setup --apply --json
+```
+
+Existing memories, vault contents and storage locations stay in place. Restart Hermes when prompted.
+
+**Manual installation**
 
 ```bash
 hermes plugins install sixgodgit/nyx/hermes-plugin --enable
