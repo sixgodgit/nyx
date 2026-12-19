@@ -1,4 +1,4 @@
-"""agent 这边（v7.20.0）：sandglass_search / sandglass_recent 带日期和 since / until，nyx_read 看全文和前后几句"""
+"""agent 这边（v7.20.0）：nyx_search / sandglass_recent 带日期和 since / until，nyx_read 看全文和前后几句"""
 import json
 from datetime import datetime
 
@@ -36,18 +36,18 @@ def _story(e):
 
 def test_search_results_have_id_date_and_speaker(env):  # noqa: F811
     p = _story(env)
-    hits = _call(p, "sandglass_search", query="搬家")
+    hits = _call(p, "nyx_search", query="搬家")
     said = [h for h in hits if h.get("date")]
     assert said and all(h["id"].startswith("m_") and h["who"] in ("user", "assistant") for h in said)
     assert any(h["date"] == "2026-03-05 20:00" and "考虑搬家" in h["text"] for h in said)
-    march = _call(p, "sandglass_search", query="上海", since="2026-03", until="2026-03")
+    march = _call(p, "nyx_search", query="上海", since="2026-03", until="2026-03")
     assert march and all(h["date"].startswith("2026-03") for h in march)
-    assert "error" in _call(p, "sandglass_search", query="上海", since="last spring")
+    assert "error" in _call(p, "nyx_search", query="上海", since="last spring")
 
 
 def test_long_text_is_cut_and_nyx_read_gives_all_of_it(env):  # noqa: F811
     p = _story(env)
-    hits = _call(p, "sandglass_search", query="冰岛自驾")
+    hits = _call(p, "nyx_search", query="冰岛自驾")
     trip = next(h for h in hits if "冰岛" in h["text"] and h["who"] == "user")    # 助手那句回复也提到冰岛
     assert trip["more"] is True and len(trip["text"]) == 300
     full = _call(p, "nyx_read", id=trip["id"])
@@ -98,13 +98,44 @@ def test_mcp_server_has_the_same_tools(env, monkeypatch):  # noqa: F811
     _story(env)
     from nexsandglass.interfaces import sandglass_mcp as mcp
     names = {t["name"] for t in mcp.TOOLS}
-    assert {"sandglass_search", "sandglass_recent", "nyx_read"} <= names
+    assert {"nyx_search", "sandglass_recent", "nyx_read"} <= names
     sent = []
     monkeypatch.setattr(mcp, "_send", sent.append)
-    mcp._handle_tool("sandglass_search", {"query": "上海", "since": "2026-10"}, 1)
+    mcp._handle_tool("nyx_search", {"query": "上海", "since": "2026-10"}, 1)
     hits = json.loads(sent[-1]["result"]["content"][0]["text"])
     assert hits and all(h["date"].startswith("2026-10") for h in hits)
     mcp._handle_tool("nyx_read", {"id": hits[0]["id"]}, 2)
     assert "新家" in json.loads(sent[-1]["result"]["content"][0]["text"])["memory"]["text"]
     mcp._handle_tool("sandglass_recent", {"limit": 1}, 3)
     assert len(json.loads(sent[-1]["result"]["content"][0]["text"])) == 1
+
+
+def test_nyx_search_aliases_and_discovery(env, monkeypatch):  # noqa: F811
+    from nexsandglass.interfaces import sandglass_mcp as mcp
+    monkeypatch.delenv("NYX_LEGACY_SEARCH", raising=False)
+    p = _story(env)
+    args = {"query": "上海", "since": "2026-10"}
+    hits = _call(p, "nyx_search", **args)
+    assert hits and "新家" in hits[0]["text"]
+    for schemas in (p.get_tool_schemas(), mcp.TOOLS):
+        names = [s["name"] for s in schemas]
+        assert names.count("nyx_search") == 1
+        assert not {"sandglass_search", "nexsandglass_search"}.intersection(names)
+    sent = []
+    monkeypatch.setattr(mcp, "_send", sent.append)
+    for name in ("nyx_search", "sandglass_search", "nexsandglass_search"):
+        assert _call(p, name, **args) == hits
+        mcp._handle_tool(name, args, 1)
+        assert json.loads(sent[-1]["result"]["content"][0]["text"]) == hits
+    monkeypatch.setenv("NYX_LEGACY_SEARCH", "1")
+    assert {"nyx_search", "sandglass_search"} <= {s["name"] for s in p.get_tool_schemas()}
+
+
+def test_nyx_search_command(env, capsys):  # noqa: F811
+    from nexsandglass.__main__ import main
+    _story(env)
+    capsys.readouterr()
+    assert main(["search", "上海", "--since", "2026-10", "--json"]) == 0
+    hits = json.loads(capsys.readouterr().out)
+    assert hits and "新家" in hits[0]["text"]
+    assert main(["search"]) == 2

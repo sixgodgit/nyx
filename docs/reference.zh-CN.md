@@ -43,7 +43,7 @@ python3 -m nexsandglass_hermes install       # 也认新版：新版上它就是
 在 `plugins/nyx/` 放入口文件，设 `memory.provider: nyx`，最后用 Hermes 自己的加载器加载一次确认。`--check` 只检查不改。
 </details>
 
-之后每轮对话自动记忆、自动召回；agent 还多了 `sandglass_search`（带日期，可限定日期范围）、`nyx_read`（看一条的全文和前后几句）、`nyx_belief`（现在 / 当时信什么）、`nyx_forget` / `nyx_restore`（遗忘与还原）、`nyx_health`（自检）等工具。终端里：
+之后每轮对话自动记忆、自动召回；agent 还多了 `nyx_search`（带日期，可限定日期范围）、`nyx_read`（看一条的全文和前后几句）、`nyx_belief`（现在 / 当时信什么）、`nyx_forget` / `nyx_restore`（遗忘与还原）、`nyx_health`（自检）等工具。终端里：
 `hermes nyx search 花生 --since 2026-03`、`hermes nyx show <编号>`、`hermes nyx forget / restore / edit <编号>`、`hermes nyx doctor` 等。完整说明见 [`nexsandglass_hermes/README.zh-CN.md`](https://github.com/sixgodgit/nyx/blob/main/nexsandglass_hermes/README.zh-CN.md)。
 
 ### MCP（Claude Desktop / Claude Code / 任意 MCP 客户端）
@@ -155,7 +155,7 @@ restore(r["preview"][0]["mem_id"])                     # 隔离期内原样还�
 | 🔌 **Hermes 记忆提供器** | `nexsandglass_hermes/`、`core/memory_provider.py` | 按 Hermes 的 `MemoryProvider` 接口实现；`hermes plugins install sixgodgit/nyx/hermes-plugin --enable` 装进 Hermes |
 | 📅 **待跟进** | `core/followups.py` | 用户说过快要发生的事（面试、考试、复查、出差、婚礼、截止…）在事前两天、以及没说结果的事后十天放进系统提示；日子按说的那天换算；取消、改期、说过结果的自动撤掉（v7.23.0） |
 | ⏸️ **聊天里的 `/nyx`** | `nexsandglass_hermes_commands/`、`core/recording.py` | `status`、`pause` / `resume`（暂停 / 恢复记录，召回照常）、`forget-last [N]`（把这个聊天最近几轮送进隔离区，回显给你核对）、`follow-ups [on|off]`（看模型现在看到的待跟进，打开或关掉；v7.23.0）。在 Hermes 里直接执行，不经过模型；群聊里只有主人能改（v7.20.0） |
-| 🗂️ **查找和改正** | `memory_cli.py`、`core/lookup.py` | `hermes nyx search`（`--since` / `--until` 限定日期）、`show`（全文和前后几句）、`forget`（`--now` 当场擦掉）、`restore`、`edit`（改正后的话替换旧的，日期不变）；agent 的 `sandglass_search` / `nyx_read` 用同一套代码（v7.20.0） |
+| 🗂️ **查找和改正** | `memory_cli.py`、`core/lookup.py` | `hermes nyx search`（`--since` / `--until` 限定日期）、`show`（全文和前后几句）、`forget`（`--now` 当场擦掉）、`restore`、`edit`（改正后的话替换旧的，日期不变）；agent 的 `nyx_search` / `nyx_read` 用同一套代码（v7.20.0） |
 | 🖼️ **图片、声音、视频**（框架） | `media/` | `hermes nyx media add 照片.jpg --note "…"`：文件按内容哈希保存，附言算你说的；理解后端得出的文字（看图描述、语音转写、视频描述）变成普通的、搜得到的记忆，日期是拍摄 / 录制时间，标成推断。默认没有后端 —— 接本机程序（whisper.cpp、llama.cpp 视觉模型）或 pip 插件，再用 `understand --pending` 给以前登记的补上。遗忘时记录进隔离区，清理时文件一起删（v7.21.0） |
 | 📥 **从 Hermes 导入** | `history_import.py` | 只读打开当前 profile 的 Hermes 会话库，把你自己的对话（本机和私聊；不含群聊、子 agent、定时任务）按原来的时间导进来；Nyx 已有的跳过；可以断点续导（v7.20.0） |
 | 🔌 **MCP 服务** | `interfaces/sandglass_mcp.py` | stdio，纯标准库，27 个工具 |
@@ -254,6 +254,8 @@ dv.hunt("川菜馆")                 # -> [Phantom(token='川菜', refs=['msg-1'
 
 ## MCP 工具
 
+从 7.32.1 起，默认搜索工具是 `nyx_search`。升级后重启 Hermes 或重新连接 MCP 以刷新工具列表。若客户端按 MCP 配置名显示前缀，可将已有服务的配置名改为 `nyx`，启动模块仍是 `nexsandglass.interfaces.sandglass_mcp`。旧名 `sandglass_search` 仍可直接调用。依赖该名称的 Hermes 工作流可设置 `NYX_LEGACY_SEARCH=1` 并重启，同时注册旧名。
+
 启动（stdio）：`python3 -m nexsandglass.interfaces.sandglass_mcp`
 
 | 工具 | 功能 |
@@ -262,7 +264,7 @@ dv.hunt("川菜馆")                 # -> [Phantom(token='川菜', refs=['msg-1'
 | `memory_recall` | 统一召回（意图自适应 + 信任门） |
 | `memory_feedback` | 召回反馈（强化 / 弱化） |
 | `memory_forget` | 遗忘：`memory_id` / `contains` / `dry_run`；**默认进隔离区**，保留期内可还原；什么都没删时返回 `ok=false` |
-| `sandglass_search` / `sandglass_semantic` | 搜索，每条带编号、日期和谁说的，`since` / `until` 限定日期范围（v7.20.0）/ 同义词 + SimHash + TF-IDF 搜索 |
+| `nyx_search` / `sandglass_semantic` | 搜索，每条带编号、日期和谁说的，`since` / `until` 限定日期范围（v7.20.0）/ 同义词 + SimHash + TF-IDF 搜索 |
 | `nyx_read` | 看一条的全文：什么时候说的、谁说的、前后几句（v7.20.0） |
 | `sandglass_recent` / `sandglass_ping` | 按日期最近的 N 条，可限定日期范围 / 健康检查（语义索引坏了时 `status=degraded`） |
 | `sandglass_persona` / `sandglass_tasks` | 主人画像 / 待办 |

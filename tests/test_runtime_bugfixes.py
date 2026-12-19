@@ -52,7 +52,7 @@ def test_system_prompt_block_uses_bundle():
     p._use_facade = True
     sp = p.system_prompt_block()
     assert "Nyx memory is ready" not in sp, sp[:120]          # 不是整体失败后的兜底
-    assert "Nyx memory:" in sp and "sandglass_search" in sp, sp[:200]
+    assert "Nyx memory:" in sp and "nyx_search" in sp, sp[:200]
     for gone in ("[Core facts]", "[Contradictions]", "[Confidence]", "[Time]"):
         assert gone not in sp, sp
 

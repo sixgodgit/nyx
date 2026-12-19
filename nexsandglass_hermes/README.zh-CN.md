@@ -167,7 +167,7 @@ hermes plugins enable nyx-reveal      # 再在 hermes memory setup 里把 vault 
 
 | 工具 | 作用 |
 |---|---|
-| `sandglass_search` / `sandglass_recent` | 搜索 / 最近的记忆。每条带编号、说的日期和谁说的；`since` / `until`（YYYY-MM-DD、YYYY-MM 或 YYYY，含当天）限定时间段；超过 300 字的截断（`more: true`）。主人和 agent 以外的来源带 `(unverified · source: …)` 标注（日期和时间段 v7.20.0） |
+| `nyx_search` / `sandglass_recent` | 搜索 / 最近的记忆。每条带编号、说的日期和谁说的；`since` / `until`（YYYY-MM-DD、YYYY-MM 或 YYYY，含当天）限定时间段；超过 300 字的截断（`more: true`）。主人和 agent 以外的来源带 `(unverified · source: …)` 标注（日期和时间段 v7.20.0） |
 | `nyx_read` | 看一条的全文和前后几句（`around`，默认 3）。忘掉的、疑似注入的不给正文（v7.20.0） |
 | `nyx_belief` | 双时态事实：现在信什么；`as_of` 那天什么为真；`known_at` 那时我以为是什么；`history` 演变链 |
 | `nyx_forget` | 遗忘 → **隔离区**（先预览、再 `confirm=true`；一次最多 20 条）。agent 无权永久擦除 |

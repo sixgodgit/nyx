@@ -167,11 +167,11 @@ def test_every_tool_returns_json(hermes, monkeypatch):
     _, mod = hermes
     p = mod.NexSandglassProvider()
     p._agent_context = "cron"          # 只读：写类工具必须拒绝而不是动数据
-    minimal = {"sandglass_search": {"query": "x"}, "fact_store": {"action": "add", "content": "x"},
+    minimal = {"nyx_search": {"query": "x"}, "fact_store": {"action": "add", "content": "x"},
                "fact_feedback": {"line_num": 1, "helpful": True}, "nyx_restore": {"mem_id": "m_x"}}
     for s in p.get_tool_schemas():
         if s["name"] in ("sandglass_offset", "sandglass_echo", "sandglass_recent",
-                         "sandglass_search", "nyx_belief", "nyx_quarantine", "nyx_health"):
+                         "nyx_search", "nyx_belief", "nyx_quarantine", "nyx_health"):
             continue   # 读类工具在行为测试里用隔离目录验证
         json.loads(p.handle_tool_call(s["name"], minimal.get(s["name"], {})))
     assert "error" in json.loads(p.handle_tool_call("no_such_tool", {}))

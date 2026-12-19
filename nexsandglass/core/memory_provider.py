@@ -195,7 +195,7 @@ def _fn(name: str, description: str, properties: dict, required: list = None) ->
 # ══════════════════════════════════════════════════════════
 
 _TOOL_SCHEMAS = [
-    _fn("sandglass_search", "Search the user's long-term memory (full-text, inverted index, entity and semantic search, "
+    _fn("nyx_search", "Search the user's long-term memory (full-text, inverted index, entity and semantic search, "
         "fused). Each result has an id, the date it was said and who said it (user / assistant / another source). "
         "since / until (YYYY-MM-DD, YYYY-MM or YYYY, both inclusive) keep only what was said in that period, e.g. "
         "since=2026-03, until=2026-03 for March. Results from sources other than the user carry an "
@@ -212,7 +212,7 @@ _TOOL_SCHEMAS = [
          "until": {"type": "string", "description": "YYYY-MM-DD, YYYY-MM or YYYY (inclusive)"}}),
     _fn("nyx_read", "Read one memory in full: the whole text, when it was said, who said it, and the lines said just "
         "before and after it. Use it when a search result was cut off (more: true) or you need the context around it.",
-        {"id": {"type": "string", "description": "The id from sandglass_search or sandglass_recent"},
+        {"id": {"type": "string", "description": "The id from nyx_search or sandglass_recent"},
          "around": {"type": "integer", "default": 3, "description": "How many lines before and after (0-10)"}},
         ["id"]),
     _fn("sandglass_offset", "The user's current decision drift (offset): which way recent decisions lean, as a percentage and direction.", {}),
@@ -770,7 +770,7 @@ class NexSandglassProvider(MemoryProvider):
                 sections = list(personal)
                 errors += source_errors
                 tail = (f"Nyx memory: {memid.count()} entries. When the user refers to something from the past "
-                        "that is not shown here, search it with sandglass_search.")
+                        "that is not shown here, search it with nyx_search.")
                 vault_on = _vault.level() == "on"
                 if vault_on and _vault.model_policy() is not None:
                     tail += "\nVault entries can only be checked privately following the user's exact verification request."
@@ -954,7 +954,7 @@ class NexSandglassProvider(MemoryProvider):
                 blocks.append("[Unfinished]\n" + open_loops_layer)
 
             tail = (f"Nyx memory: {total} entries. When the user refers to something from the past that is not "
-                    f"shown here, search it with sandglass_search.")
+                    f"shown here, search it with nyx_search.")
             if stage:
                 tail += f" Stage: {stage}."
             warn = self._health_warning()
@@ -1764,7 +1764,12 @@ class NexSandglassProvider(MemoryProvider):
         extra = []
         if _vault.level() == "on":
             extra = _PRIVATE_VAULT_TOOL_SCHEMAS if _vault.model_policy() is not None else _VAULT_TOOL_SCHEMAS
-        return [dict(s) for s in _TOOL_SCHEMAS + extra]
+        schemas = [dict(s) for s in _TOOL_SCHEMAS + extra]
+        # Hermes only routes names in the advertised schemas. Opt in for pinned workflows.
+        if os.getenv("NYX_LEGACY_SEARCH") == "1":
+            search = next(s for s in schemas if s["name"] == "nyx_search")
+            schemas.append(dict(search, name="sandglass_search"))
+        return schemas
 
     def handle_tool_call(self, tool_name: str, args: Dict[str, Any] = None, **kwargs) -> str:
         name = tool_name
@@ -1776,8 +1781,8 @@ class NexSandglassProvider(MemoryProvider):
                 if not self._can_write():
                     return tool_error(f"{name}: Nyx is read-only in the {self._agent_context} context")
 
-            if name in ("sandglass_search", "sandglass_recent", "nyx_read"):
-                from nexsandglass.core import lookup          # 带日期、谁说的、since / until（v7.20.0）
+            from nexsandglass.core import lookup
+            if name in lookup.LOOKUP_TOOLS:
                 return lookup.tool(name, args)
 
             if name == "sandglass_offset":

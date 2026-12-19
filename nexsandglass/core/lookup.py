@@ -3,7 +3,7 @@ core/lookup.py — 按编号、词和日期查记忆（v7.20.0）
 
 三处共用：
   - 终端：hermes nyx search / show / forget / restore / edit（nexsandglass/memory_cli.py）
-  - agent：nyx_read（一条的全文和前后几句），sandglass_search / sandglass_recent 的日期和 since / until
+  - agent：nyx_read（一条的全文和前后几句），nyx_search / sandglass_recent 的日期和 since / until
 
 每条结果都带 mem_id、说这句话的时间、谁说的、信任（trusted / unverified / tainted）。
 给模型看的（for_model）：tainted 的正文不给，unverified 的正文前加来源标注 —— 和召回注入同一套规矩。
@@ -23,6 +23,9 @@ _DAY = re.compile(r"^\s*(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?\s*$")
 _COLS = ("mem_id", "seq", "ts", "sender", "text", "line_start", "deleted_at")
 _SELECT = "SELECT " + ", ".join(_COLS) + " FROM memories"
 MAX_LIMIT = 50
+# Only nyx_search is advertised. Keep old calls on the same scoped, trust-filtered path.
+SEARCH_NAMES = ("nyx_search", "sandglass_search", "nexsandglass_search")
+LOOKUP_TOOLS = (*SEARCH_NAMES, "sandglass_recent", "nyx_read")
 
 
 class BadDate(ValueError):
@@ -222,7 +225,7 @@ def for_model(item: dict, chars: Optional[int] = 300) -> dict:
 
 
 def tool(name: str, args: Optional[dict]) -> str:
-    """sandglass_search / sandglass_recent / nyx_read 的实现（Hermes 记忆提供器和 MCP 服务器共用），返回 JSON。"""
+    """nyx_search / sandglass_recent / nyx_read 的实现（Hermes 记忆提供器和 MCP 服务器共用），返回 JSON。"""
     import json
     args = args or {}
 
@@ -233,7 +236,7 @@ def tool(name: str, args: Optional[dict]) -> str:
             return default
 
     try:
-        if name == "sandglass_search":
+        if name in SEARCH_NAMES:
             items = search(str(args.get("query") or ""), limit=_int(args.get("limit"), 10),
                            since=args.get("since"), until=args.get("until"))
             return json.dumps([for_model(i) for i in items], ensure_ascii=False)

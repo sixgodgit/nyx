@@ -98,14 +98,14 @@ Nyx 的架构演进遵循这一原则：
 
 → 拒绝凭"我觉得我记得"来回答
 → 无条件先跑一次 Nyx 检索链：
-   1. sandglass_search(query=问题关键词, limit=5)   ← 精确匹配
+   1. nyx_search(query=问题关键词, limit=5)   ← 精确匹配
    2. 如果结果不够 → mcp_pre_gateway_dispatch_sandglass_semantic(query=问题, limit=3)  ← 语义联想
    3. 如果还没找到 → mcp_pre_gateway_dispatch_sandglass_dejavu(action='check', query=问题) ← 模糊感知
    4. 如果全空 → session_search(query=问题, limit=3) ← 翻会话原文
    5. 最后才是 "我不确定，需要你告诉我"
 ```
 
-**例**：用户说"发到我的 QQ 邮箱" → 不能凭记忆回答 → 直接调 sandglass_search / dejavu → 查到 REDACTED_EMAIL
+**例**：用户说"发到我的 QQ 邮箱" → 不能凭记忆回答 → 直接调 nyx_search / dejavu → 查到 REDACTED_EMAIL
 
 ---
 
@@ -249,11 +249,11 @@ mcp_pre_gateway_dispatch_sandglass_dejavu(action='stats')
 
 | 触发事件 | 写什么 | 工具 |
 |---------|--------|------|
-| 完成一个明确的任务 | `[session] task_done: [任务名] → [关键结果]` | `sandglass_search` 用于确认，或用 `fact_store` 存储 |
+| 完成一个明确的任务 | `[session] task_done: [任务名] → [关键结果]` | `nyx_search` 用于确认，或用 `fact_store` 存储 |
 | 用户做出一次决策 | `[session] decision: [决策内容]` | `fact_store(action='add', category='decisions', ...)` |
 | 用户给出一个偏好/指令 | `[session] preference: [偏好内容]` | `fact_store(action='add', category='preferences', ...)` |
 | 获取到一个关键数据(IP/密码/账号) | `[session] data: [数据类型] = [脱敏值]` | `fact_store(action='add', category='credentials', ...)` |
-| 用户说"记住""记一下""别忘了" | `[session] remember: [内容]` | `fact_store(action='add', category='important', ...)` + `sandglass_search` |
+| 用户说"记住""记一下""别忘了" | `[session] remember: [内容]` | `fact_store(action='add', category='important', ...)` + `nyx_search` |
 
 ---
 
@@ -263,7 +263,7 @@ mcp_pre_gateway_dispatch_sandglass_dejavu(action='stats')
 
 | 维度 | 工具 | 用途 |
 |------|------|------|
-| **沙漏（长期记忆）** | `sandglass_search` / `sandglass_recent` / `sandglass_semantic` | 主记忆库，跨会话持久化 |
+| **沙漏（长期记忆）** | `nyx_search` / `sandglass_recent` / `sandglass_semantic` | 主记忆库，跨会话持久化 |
 | **Déjà Vu（模糊感知）** | `mcp_pre_gateway_dispatch_sandglass_dejavu` | 想不起来但感觉聊过的内容 |
 | **事实存储（结构化）** | `fact_store` / `fact_feedback` | 偏好、配置、关键事实 |
 | **织线（知识图谱）** | `mcp_pre_gateway_dispatch_sandglass_thread` / `_thread_graph` / `_thread_add` | 实体关系推理 |
@@ -279,13 +279,13 @@ mcp_pre_gateway_dispatch_sandglass_dejavu(action='stats')
 mcp_pre_gateway_dispatch_sandglass_dejavu(action='check', query='...')
 ```
 
-如果 déjà vu 返回 ghost 结果 → 再用 `sandglass_search` 或 `session_search` 细查。
+如果 déjà vu 返回 ghost 结果 → 再用 `nyx_search` 或 `session_search` 细查。
 
 ### 2. 需要查具体事实/历史 → 走 **Sandglass 搜索**
 
 ```python
 # 关键词搜索（精确）
-sandglass_search(query="用户偏好 邮箱", limit=5)
+nyx_search(query="用户偏好 邮箱", limit=5)
 
 # 语义搜索（模糊联想）
 mcp_pre_gateway_dispatch_sandglass_semantic(query="邮件发送偏好", limit=5)
@@ -518,7 +518,7 @@ evolved, report = run_dream_pipeline(
 
 | 场景 | 以前的做法（已禁用） | 现在的做法（Nyx） |
 |------|---------------------|------------------|
-| 用户问"我QQ邮箱是多少" | `memory(action='search')` ❌ | `sandglass_search(query="QQ邮箱 qq.com")` ✅ |
+| 用户问"我QQ邮箱是多少" | `memory(action='search')` ❌ | `nyx_search(query="QQ邮箱 qq.com")` ✅ |
 | 用户说"上次我说过xxx" | `memory(action='search')` ❌ | `sandglass_dejavu(action='check', query='xxx')` → `session_search` ✅ |
 | 用户说"记住这个偏好" | `memory(action='add', target='user')` ❌ | `fact_store(action='add', content='...', category='preferences')` ✅ |
 | 用户问"我上次啥时候叫你做xx" | `memory(action='search')` ❌ | `session_search(query='xx')` ✅ |
@@ -557,7 +557,7 @@ evolved, report = run_dream_pipeline(
 
 | 错误 | 原因 | 纠正 |
 |------|------|------|
-| 调用了 `memory()` | 肌肉记忆 | 触发词检测：发现 `memory` → 自动替换为 `sandglass_search` |
+| 调用了 `memory()` | 肌肉记忆 | 触发词检测：发现 `memory` → 自动替换为 `nyx_search` |
 | 不知道 QQ 邮箱 | 没走 déjà vu | 第一反应调 `sandglass_dejavu(action='check', query='QQ邮箱')` |
 | 用了错误发件邮箱 | 没查偏好 | 默认用 `REDACTED_EMAIL`，除非用户明确指定 |
 | 附件发成 bin 文件 | MIME 编码问题 | Content-Type 强制设为 `application/pdf`，filename 用 UTF-8 编码 |

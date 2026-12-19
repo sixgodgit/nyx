@@ -104,7 +104,10 @@ assert key_fact not in ask(10, "Where is it now?")
 report["working_focus"] = "English and Chinese adjacent turns, guest and skipped turn checked"
 
 names = {s["name"] for s in mm.get_all_tool_schemas()}
-assert {"nyx_belief", "nyx_forget", "nyx_restore", "nyx_quarantine", "sandglass_search"} <= names
+assert {"nyx_belief", "nyx_forget", "nyx_restore", "nyx_quarantine", "nyx_search"} <= names
+assert "sandglass_search" not in names and mm.has_tool("nyx_search")
+hits = json.loads(mm.handle_tool_call("nyx_search", {"query": "备用铜钥匙"}))
+assert isinstance(hits, list) and hits, hits
 report["tools"] = sorted(names)
 
 belief = json.loads(mm.handle_tool_call("nyx_belief", {"relation": "住在"}))

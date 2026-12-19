@@ -48,7 +48,7 @@ nyx-memory there if it is missing, writes the entry file in `plugins/nyx/`, sets
 loads it once with Hermes's own loader to confirm. `--check` only checks.
 </details>
 
-From then on every turn is remembered and recalled automatically. The agent also gets tools such as `sandglass_search`
+From then on every turn is remembered and recalled automatically. The agent also gets tools such as `nyx_search`
 (with dates and a date range), `nyx_read` (one memory in full, with what was said around it), `nyx_belief` (what is
 believed now / what was believed then), `nyx_forget` / `nyx_restore` (forget and restore) and `nyx_health`
 (self-check). In the terminal: `hermes nyx search 花生 --since 2026-03`, `hermes nyx show <id>`,
@@ -176,7 +176,7 @@ is about, and Hermes does not even recall for "hi", "ok" or "thanks".
 | 🔌 **Hermes memory provider** | `nexsandglass_hermes/`, `core/memory_provider.py` | Implements Hermes's `MemoryProvider` interface; installed with `hermes plugins install sixgodgit/nyx/hermes-plugin --enable` |
 | 📅 **Follow-ups** | `core/followups.py` | What the user said is coming up (interview, exam, check-up, trip, wedding, deadline…) in the system prompt in the two days before and, until its outcome is mentioned, the ten days after; dates resolved from when it was said; cancelled / rescheduled / answered items drop out (v7.23.0) |
 | ⏸️ **`/nyx` in chat** | `nexsandglass_hermes_commands/`, `core/recording.py` | `status`, `pause` / `resume` (stop and restart remembering; recall keeps working), `forget-last [N]` (this chat's last turns to the quarantine, shown so you can check), `follow-ups [on|off]` (what the model is shown as coming up or just happened; v7.23.0). Runs in Hermes, never through the model; in group chats only the owner can change anything (v7.20.0) |
-| 🗂️ **Look up and correct** | `memory_cli.py`, `core/lookup.py` | `hermes nyx search` (date range with `--since` / `--until`), `show` (full text and the lines around it), `forget` (`--now` erases for good), `restore`, `edit` (the corrected words replace the old ones, at the original date); the agent's `sandglass_search` / `nyx_read` use the same code (v7.20.0) |
+| 🗂️ **Look up and correct** | `memory_cli.py`, `core/lookup.py` | `hermes nyx search` (date range with `--since` / `--until`), `show` (full text and the lines around it), `forget` (`--now` erases for good), `restore`, `edit` (the corrected words replace the old ones, at the original date); the agent's `nyx_search` / `nyx_read` use the same code (v7.20.0) |
 | 🖼️ **Photos, recordings, videos** (framework) | `media/` | `hermes nyx media add photo.jpg --note "…"`: the file is kept by content hash, your note is kept as your words, and what an understanding backend derives (caption, transcript, description) becomes ordinary, searchable memories dated when it was taken, labelled as inferred. No backend by default — plug in a local program (whisper.cpp, a llama.cpp vision model) or a pip plugin, then `understand --pending` fills in what was registered before. Forgetting takes the records and, at purge, the file (v7.21.0) |
 | 📥 **Import from Hermes** | `history_import.py` | Reads the profile's Hermes session database read-only and brings in your own conversations (local and private chats; not group chats, subagents or scheduled tasks) with their original dates; skips what Nyx already has; can resume (v7.20.0) |
 | 🔌 **MCP server** | `interfaces/sandglass_mcp.py` | stdio, standard library only, 27 tools |
@@ -285,6 +285,8 @@ Chinese with `NYX_LANG=zh` (Hermes: `lang: zh`); with `auto`, a Chinese system l
 
 ## MCP tools
 
+Since 7.32.1, the default search tool is `nyx_search`. Restart Hermes or reconnect MCP to refresh tool discovery. Clients that prefix calls with a configured server name can use `nyx` while keeping the module `nexsandglass.interfaces.sandglass_mcp`. Direct calls to `sandglass_search` still work. For Hermes workflows pinned to the old name, set `NYX_LEGACY_SEARCH=1` and restart to register both names.
+
 Start (stdio): `python3 -m nexsandglass.interfaces.sandglass_mcp`
 
 | Tool | What it does |
@@ -293,7 +295,7 @@ Start (stdio): `python3 -m nexsandglass.interfaces.sandglass_mcp`
 | `memory_recall` | Unified recall (intent-adaptive + trust gate) |
 | `memory_feedback` | Recall feedback (reinforce / weaken) |
 | `memory_forget` | Forget: `memory_id` / `contains` / `dry_run`; **goes to the quarantine by default** and can be restored during retention; returns `ok=false` when nothing was removed |
-| `sandglass_search` / `sandglass_semantic` | Search with an id, date and speaker per result, `since` / `until` for a date range (v7.20.0) / synonym + SimHash + TF-IDF search |
+| `nyx_search` / `sandglass_semantic` | Search with an id, date and speaker per result, `since` / `until` for a date range (v7.20.0) / synonym + SimHash + TF-IDF search |
 | `nyx_read` | One memory in full, with when it was said, who said it and the lines around it (v7.20.0) |
 | `sandglass_recent` / `sandglass_ping` | Last N entries by date, optionally within a date range / health check (`status=degraded` when the semantic index is broken) |
 | `sandglass_persona` / `sandglass_tasks` | User persona / open tasks |

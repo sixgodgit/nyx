@@ -12,7 +12,7 @@ hermes nyx search / show / forget / restore / edit —— 在终端里查、看�
     hermes nyx restore m_ab12…                          救回
     hermes nyx edit m_ab12… 改正后的话                  改一条：旧的进隔离区，新的按你的话、原来的时间记下
 
-这些只在终端里用，不经过模型。agent 那边有 sandglass_search / nyx_read / nyx_forget / nyx_restore，
+这些只在终端里用，不经过模型。agent 那边有 nyx_search / nyx_read / nyx_forget / nyx_restore，
 但 agent 不能当场擦除，也不能改写原话。
 不在 Hermes 里时：python3 -m nexsandglass.memory_cli search 花生
 """
@@ -336,18 +336,22 @@ def cmd_edit(args) -> int:
 
 # ── 入口 ──────────────────────────────────────────────────
 
-def _parser() -> argparse.ArgumentParser:
-    prog = "hermes nyx" if hints.via_hermes() else "python3 -m nexsandglass.memory_cli"
-    ap = argparse.ArgumentParser(prog=prog, description=t(
-        "Look up, read, forget, restore and correct memories (terminal only; never goes through the model)",
-        "查、看、忘、救回、改记忆（只在终端里用，不经过模型）"))
-    sub = ap.add_subparsers(dest="cmd", metavar="{" + ",".join(COMMANDS) + "}")
+def add_search_parser(sub):
     p = sub.add_parser("search", help=t("find memories, most relevant first", "找记忆，相关的在前"))
     p.add_argument("words", nargs="*")
     p.add_argument("--since", help=t("from this day on (YYYY-MM-DD, YYYY-MM or YYYY)", "从这天起（含）：YYYY-MM-DD、YYYY-MM 或 YYYY"))
     p.add_argument("--until", help=t("up to this day (inclusive)", "到这天为止（含）"))
     p.add_argument("-n", type=int, default=20, help=t("how many (max 50)", "最多几条（上限 50）"))
     p.add_argument("--json", action="store_true")
+
+
+def _parser() -> argparse.ArgumentParser:
+    prog = "hermes nyx" if hints.via_hermes() else "python3 -m nexsandglass.memory_cli"
+    ap = argparse.ArgumentParser(prog=prog, description=t(
+        "Look up, read, forget, restore and correct memories (terminal only; never goes through the model)",
+        "查、看、忘、救回、改记忆（只在终端里用，不经过模型）"))
+    sub = ap.add_subparsers(dest="cmd", metavar="{" + ",".join(COMMANDS) + "}")
+    add_search_parser(sub)
     p = sub.add_parser("show", help=t("one memory in full, with what was said around it", "看一条的全文和前后几句"))
     p.add_argument("ref", help=t("memory id (m_…)", "记忆编号（m_…）"))
     p.add_argument("--around", type=int, default=3, help=t("how many lines before and after (max 10)", "前后各几句（上限 10）"))

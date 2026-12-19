@@ -29,7 +29,7 @@ def test_voice_context_contains_current_owner_facts_without_tools(env):
     for fact in ("花生过敏", "住在杭州", "用英文", "喝红茶"):
         assert fact in block
     assert "用中文" not in block and "Changed since" not in block
-    for unwanted in ("sandglass_search", "nyx_belief", "nyx_forget", "Nyx memory:",
+    for unwanted in ("nyx_search", "sandglass_search", "nyx_belief", "nyx_forget", "Nyx memory:",
                      "[Who you are]", "[Where you are heading]", "Stage:"):
         assert unwanted not in block
 

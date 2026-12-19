@@ -31,7 +31,7 @@ if not os.environ.get("DEBUG_NYX"):
         pass
 
 from nexsandglass.core.sandglass_paths import __version__
-from nexsandglass.core import hints
+from nexsandglass.core import hints, lookup
 
 
 def _send(obj):
@@ -73,7 +73,7 @@ def _handle_tool(name, args, request_id):
         from nexsandglass.core.store_context import current
         from nexsandglass.core.sandglass_paths import _NB
         store = current()
-        scoped_tools = {"sandglass_search", "sandglass_recent", "nyx_read", "sandglass_thread",
+        scoped_tools = {*lookup.LOOKUP_TOOLS, "sandglass_thread",
                         "sandglass_thread_graph", "sandglass_thread_weave", "sandglass_thread_add",
                         "memory_observe", "memory_recall", "memory_feedback", "memory_forget"}
         if (store is not None and store.data_dir != os.path.realpath(os.path.abspath(_NB))
@@ -97,9 +97,8 @@ def _handle_tool(name, args, request_id):
                 }]
             })
 
-        elif name in ("sandglass_search", "sandglass_recent", "nyx_read"):
+        elif name in lookup.LOOKUP_TOOLS:
             # 和 Hermes 记忆提供器同一套实现：带日期、谁说的、since / until；nyx_read 看全文和前后几句（v7.20.0）
-            from nexsandglass.core import lookup
             return _result(request_id, {"content": [{"type": "text", "text": lookup.tool(name, args)}]})
 
         elif name == "sandglass_semantic":
@@ -282,7 +281,7 @@ def _tool(name, description, properties=None, required=None):
 TOOLS = [
     _tool("sandglass_ping", "Health check: number of memories, current stage, semantic index status "
                             "(status=degraded means one retrieval path is down)."),
-    _tool("sandglass_search", "Search the user's memories. Each result has an id, the date it was said and who said "
+    dict(_tool("nyx_search", "Search the user's memories. Each result has an id, the date it was said and who said "
                               "it. since / until (YYYY-MM-DD, YYYY-MM or YYYY, inclusive) keep only what was said in "
                               "that period. Texts longer than 300 characters are cut (more: true): nyx_read gives the "
                               "whole text.",
@@ -290,10 +289,10 @@ TOOLS = [
            "limit": {"type": "integer", "description": "Number of results"},
            "since": {"type": "string", "description": "YYYY-MM-DD, YYYY-MM or YYYY (inclusive)"},
            "until": {"type": "string", "description": "YYYY-MM-DD, YYYY-MM or YYYY (inclusive)"}},
-          ["query"]),
+          ["query"]), title="Nyx search"),
     _tool("nyx_read", "Read one memory in full: the whole text, when it was said, who said it, and the lines said "
                       "just before and after it.",
-          {"id": {"type": "string", "description": "The id from sandglass_search or sandglass_recent"},
+          {"id": {"type": "string", "description": "The id from nyx_search or sandglass_recent"},
            "around": {"type": "integer", "description": "How many lines before and after (0-10, default 3)"}},
           ["id"]),
     _tool("sandglass_semantic", "Fuzzy search over memories (synonyms + SimHash + TF-IDF).",
@@ -401,7 +400,7 @@ def main():
                 _send({"jsonrpc": "2.0", "id": tid, "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "NexSandglass", "version": __version__}
+                    "serverInfo": {"name": "nyx", "title": "Nyx", "version": __version__}
                 }})
 
             elif method == "tools/list":

@@ -203,7 +203,7 @@ Threat model and tests: [docs/secret-vault.md](https://github.com/sixgodgit/nyx/
 
 | Tool | Effect |
 |---|---|
-| `sandglass_search` / `sandglass_recent` | Search / the most recent memories. Each result has an id, the date it was said and who said it; `since` / `until` (YYYY-MM-DD, YYYY-MM or YYYY, inclusive) limit it to a period; texts over 300 characters are cut (`more: true`). Sources other than the user and the agent are labelled `(unverified · source: …)` (dates and range v7.20.0) |
+| `nyx_search` / `sandglass_recent` | Search / the most recent memories. Each result has an id, the date it was said and who said it; `since` / `until` (YYYY-MM-DD, YYYY-MM or YYYY, inclusive) limit it to a period; texts over 300 characters are cut (`more: true`). Sources other than the user and the agent are labelled `(unverified · source: …)` (dates and range v7.20.0) |
 | `nyx_read` | One memory in full, with the lines said around it (`around`, default 3). Forgotten memories and ones flagged as injection are not shown (v7.20.0) |
 | `nyx_belief` | Bi-temporal facts: what is believed now; what was true on `as_of`; what was believed at `known_at`; `history` = how it changed |
 | `nyx_forget` | Forget → **quarantine** (preview first, then `confirm=true`; at most 20 at a time). The agent cannot erase permanently |

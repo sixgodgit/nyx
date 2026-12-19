@@ -5,6 +5,12 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.32.1 (2026-12-19) — Nyx search
+
+- Hermes and MCP now advertise `nyx_search`. MCP reports the server as Nyx and the tool title as “Nyx search”. Restart Hermes or reconnect the client to refresh cached tools.
+- Direct provider and MCP calls retain the old search aliases. Set `NYX_LEGACY_SEARCH=1` for Hermes workflows that require the old `sandglass_search` registration.
+- Adds `nyx search` for the standalone store. Continue using `hermes nyx search` for a Hermes profile. The NexSandglass Python packages, storage and search behavior remain unchanged.
+
 ### v7.32.0 (2026-12-18) — Automated Linux vault deployment
 
 - Adds `nyx vault-setup` for Linux hosts running systemd. The administrator can preview changes and provision separate non-login service and operator accounts with systemd-sysusers.

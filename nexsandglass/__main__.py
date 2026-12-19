@@ -8,7 +8,7 @@ import sys
 
 def main(argv=None):
     from nexsandglass_hermes.cli import add_status_arguments
-    from . import status
+    from . import status, memory_cli
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["vault-setup"]:
         from . import vault_setup
@@ -18,6 +18,7 @@ def main(argv=None):
         return doctor.main(args[1:])
     parser = argparse.ArgumentParser(prog="nyx", allow_abbrev=False)
     sub = parser.add_subparsers(required=True)
+    memory_cli.add_search_parser(sub)
     sub.add_parser("vault-setup", help="plan or provision a Linux systemd vault")
     sub.add_parser("doctor", help="run the standalone memory health checks")
     p = sub.add_parser("status", help="inspect deployment readiness", allow_abbrev=False)
@@ -31,6 +32,8 @@ def main(argv=None):
     mode.add_argument("--apply", "--auto", action="store_true", help="apply the plan and verify the provider")
     mode.add_argument("--dry-run", action="store_true", help="preview only (default)")
     parsed = parser.parse_args(args)
+    if args[:1] == ["search"]:
+        return memory_cli.cmd_search(parsed)
     if args[:1] == ["setup"]:
         from nexsandglass_hermes import deploy
         return deploy.emit(parsed)

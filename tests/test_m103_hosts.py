@@ -85,7 +85,7 @@ def test_voice_uses_only_dedicated_facts_and_retains_bound_sources(env, monkeypa
     monkeypatch.setattr(p, "system_prompt_block", Mock(side_effect=AssertionError("tool prompt")))
     before = Path(env.journal).read_bytes()
     text = p.voice_prompt_block()
-    assert "用中文" in text and "sandglass_search" not in text and len(text) <= 4000
+    assert "用中文" in text and "nyx_search" not in text and "sandglass_search" not in text and len(text) <= 4000
     trace = p.context_trace("conduit_voice")
     assert mid in trace["evidence_ids"] and trace["applied"] is None
     assert Path(env.journal).read_bytes() == before

@@ -101,7 +101,7 @@ def main():
             payload = response.json()
             assert payload["provider"] == "nyx" and payload["recall"] is True
             assert "花生" in payload["context"] and "面试" in payload["context"], payload
-            assert "中文" in payload["context"] and "sandglass_search" not in payload["context"]
+            assert "中文" in payload["context"] and "nyx_search" not in payload["context"] and "sandglass_search" not in payload["context"]
             assert response.headers["cache-control"] == "no-store"
             assert journal.read_bytes() == before
             entry = next(iter(api.memory._memory_providers._entries.values()))
