@@ -19,7 +19,8 @@ Nyx is a **local, single-user memory layer** for personal agents. Connect it to
 It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
 The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
 
-> **Current release: [7.33.0](https://github.com/sixgodgit/nyx/releases/tag/v7.33.0).**
+> **Current release: [7.34.0](https://github.com/sixgodgit/nyx/releases/tag/v7.34.0).**
+> Voice recall now drops outdated results when a newer transcript reaches Nyx or Hermes changes sessions.
 > Use `nyx recover --dry-run --json` to check an interrupted setup. Profile rollback preserves memories, vault entries and the shared Python environment.
 > Hermes and MCP now advertise `nyx_search`. For standalone memory, run `nyx search Miso`. For a Hermes profile, use `hermes nyx search Miso`.
 > [Search compatibility](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#mcp-tools) · [Vault setup](https://github.com/sixgodgit/nyx/blob/main/docs/agent-vault-setup.md) · [Agent setup](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md)
@@ -36,8 +37,8 @@ the Python import is **`nexsandglass`**. Requires Python 3.10+.
 **Agent-assisted setup or upgrade**. Use uvx to preview changes for the current Hermes profile, then apply them.
 
 ```bash
-uvx --from 'nyx-memory==7.33.0' nyx setup --dry-run --json
-uvx --from 'nyx-memory==7.33.0' nyx setup --apply --json
+uvx --from 'nyx-memory==7.34.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.34.0' nyx setup --apply --json
 ```
 
 Existing memories, vault contents and storage locations stay in place. Restart Hermes when prompted.

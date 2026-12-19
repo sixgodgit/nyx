@@ -5,6 +5,12 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.34.0 (2026-12-19) — Retire stale voice recalls before waiting on a busy profile
+
+- Nyx registers validated voice revisions before waiting for a profile. A newer revision retires earlier work from the same call even if the new lookup times out. Duplicate and out-of-order reads return empty without waiting for retrieval.
+- Hermes session switches and end notifications invalidate queued and in-flight reads. Legacy queries without turn metadata still work. The client must continue checking its live connection and permissions before delivery.
+- Adds an optional seven-turn replay using Conduit's Swift coordinator and both GPT-Live wire formats, the notifier HTTP handler and Nyx. It tests simulated queue acceptance and stale-result rejection. Live audio and model adoption remain unmeasured.
+
 ### v7.33.0 (2026-12-19) — Recover interrupted installations and roll back Hermes profiles
 
 - Start with `nyx recover --dry-run --json`. On POSIX, setup and recovery coordinate with a profile lock. Recovery can restore an interrupted preparation or verify a completed installation. Unknown or changed files and interruptions inside the host installer require review.

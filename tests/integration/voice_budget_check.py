@@ -16,6 +16,43 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 
+def replay_coordinator(root, client, route):
+    """Drive the upstream Swift coordinator against the in-process HTTP route."""
+    app = Path(os.environ["CONDUIT_APP_SRC"])
+    src = app / "Conduit/Voice/GPTLive"
+    exe = root / "voice-replay"
+    subprocess.run(["swiftc", "-swift-version", "6", "-parse-as-library", "-module-cache-path",
+                    str(root / "modules"), str(src / "GPTLiveProtocol.swift"),
+                    str(src / "GPTLiveMemoryCoordinator.swift"), str(Path(__file__).with_name("voice_coordinator.swift")),
+                    "-o", str(exe)], check=True, timeout=60)
+    turns = []
+    with subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, encoding="utf-8") as replay:
+        try:
+            for line in replay.stdout:
+                body = json.loads(line)
+                if body.get("done"):
+                    break
+                assert len(turns) < 7
+                turns.append(body["voice_turn"])
+                response = client.post(route, json=body)
+                assert response.status_code == 200 and response.json()["ok"]
+                replay.stdin.write(json.dumps({"results": response.json()["results"]}) + "\n")
+                replay.stdin.flush()
+            else:
+                raise AssertionError("Swift replay ended without completing")
+            assert replay.wait(timeout=5) == 0
+        finally:
+            if replay.poll() is None:
+                replay.kill()
+    assert len(turns) == 7
+    first, second = turns[0]["call_id"], turns[3]["call_id"]
+    assert first != second and [t["call_id"] for t in turns] == [first]*3 + [second]*4
+    assert [t["revision"] for t in turns] == [1, 2, 3, 1, 2, 3, 4]
+    assert [t.get("previous_revision") for t in turns] == [None, 1, 2, None, None, None, None]
+    return subprocess.check_output(["git", "-C", str(app), "rev-parse", "HEAD"], text=True).strip()
+
+
 def run(root):
     home, data = root/"hermes", root/"memory"
     home.mkdir()
@@ -63,6 +100,7 @@ def run(root):
     app.include_router(api.router, prefix="/api/plugins/conduit_push")
     route = "/api/plugins/conduit_push/memory/recall"
     checks = {}
+    coordinator = {}
     try:
         with TestClient(app) as client:
             def read(cap=450, timeout=750, text=query):
@@ -142,7 +180,12 @@ def run(root):
                 with store.bind():
                     assert restore(target)["ok"]
                 checks["malformed_turn_is_rejected"] = turn_read(call, True, query).status_code == 400
-        return {"passed": all(checks.values()), "checks": checks,
+            if os.environ.get("CONDUIT_APP_SRC"):
+                commit = replay_coordinator(root, client, route)
+                checks["swift_call_reconnect_timeout_and_followup"] = True
+                coordinator = dict(app_commit=commit, simulated_turns=7, simulated_queue_acceptances=3,
+                                   model_use=None, delivery_ack=None)
+        return {"passed": all(checks.values()), "checks": checks, "coordinator": coordinator,
                 "hermes_commit": subprocess.check_output(["git", "-C", str(hermes), "rev-parse", "HEAD"], text=True).strip(),
                 "conduit_commit": subprocess.check_output(["git", "-C", str(conduit), "rev-parse", "HEAD"], text=True).strip(),
                 "limits": ["in-process HTTP and disposable configuration; no dashboard login or audio",

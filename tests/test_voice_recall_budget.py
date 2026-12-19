@@ -447,3 +447,145 @@ def test_obsolete_initializer_cannot_inherit_a_newer_voice_publication(provider,
     # A subsequent successful initialization can explicitly enable voice again.
     provider.initialize("fresh", hermes_home=str(new_home), platform="conduit_voice")
     assert provider._voice_recall_open
+
+
+def _scoped_read(provider, call, revision, *, turn_id=None, timeout=3, previous=None):
+    from uuid import uuid4
+    turn = dict(call_id=call, turn_id=turn_id or str(uuid4()), revision=revision)
+    if previous is not None:
+        turn["previous_revision"] = previous
+    return provider.voice_recall_block("What was that again?" if previous else "cobalt capsule",
+        session_id="conduit-voice:" + call, voice_turn=turn, timeout_seconds=timeout)
+
+
+@pytest.mark.parametrize("event", ["correction", "new_turn", "switch", "end", "other_call", "duplicate", "older"])
+def test_voice_invalidates_before_waiting_for_profile_lock(provider, monkeypatch, event):
+    from uuid import uuid4
+    from nexsandglass.runtime import host_context
+    call, turn = str(uuid4()), str(uuid4())
+    entered, finish, waiting = threading.Event(), threading.Event(), threading.Event()
+    provider._lock = ObservedLock(provider._lock, "later", waiting)
+    calls, results = [], {}
+
+    def lookup(request, **_):
+        calls.append(request.revision)
+        if len(calls) == 1:
+            entered.set()
+            finish.wait(3)
+        packet, trace = render_host_context(request, section(f"evidence revision {request.revision}"))
+        return packet, trace, None
+
+    monkeypatch.setattr(host_context, "recall_host_context", lookup)
+    def first():
+        results["first"] = _scoped_read(provider, call, 2, turn_id=turn)
+
+    def later():
+        if event == "switch":
+            provider.on_session_switch("new", rewound=True)
+        elif event == "end":
+            provider.on_session_end([])
+        else:
+            results["later"] = _scoped_read(provider, str(uuid4()) if event == "other_call" else call,
+                {"duplicate": 2, "older": 1}.get(event, 3), turn_id=turn if event == "correction" else None)
+
+    old, new = threading.Thread(target=first), threading.Thread(target=later, name="later")
+    old.start()
+    assert entered.wait(2)
+    new.start()
+    try:
+        if event in ("older", "duplicate"):
+            new.join(1)
+            assert not new.is_alive()
+        else:
+            assert waiting.wait(2)
+    finally:
+        finish.set()
+        old.join(3)
+        new.join(3)
+    assert not old.is_alive() and not new.is_alive()
+    if event in ("other_call", "duplicate", "older"):
+        assert "revision 2" in results["first"]
+    else:
+        assert results["first"] == ""
+    if event in ("other_call", "new_turn", "correction"):
+        assert "revision 3" in results["later"] and calls == [2, 3]
+    else:
+        assert calls == [2] and not results.get("later")
+    if event in ("switch", "end"):
+        assert not provider._voice_cursors
+        assert not (provider.context_trace("conduit_voice_recall") or {}).get("evidence_ids")
+
+
+def test_timed_out_new_revision_still_invalidates_focus(provider):
+    from uuid import uuid4
+    call = str(uuid4())
+    record(provider, "The cobalt capsule label is blue.")
+    assert "blue" in _scoped_read(provider, call, 1)
+    result = []
+    with provider._lock:
+        thread = threading.Thread(target=lambda: result.append(_scoped_read(provider, call, 2, timeout=.02)))
+        thread.start()
+        thread.join(1)
+    assert not thread.is_alive() and result == [""]
+    assert not _scoped_read(provider, call, 3, previous=1)
+
+
+def test_scoped_voice_rechecks_session_after_validation(provider, monkeypatch):
+    from uuid import uuid4
+    from nexsandglass.core import memory_provider as mp
+    call = str(uuid4())
+    validate = mp._VoiceTurn.validate
+    def switched(turn, session):
+        validate(turn, session)
+        provider.on_session_switch("new", reset=True)
+    monkeypatch.setattr(mp._VoiceTurn, "validate", switched)
+    assert not _scoped_read(provider, call, 7)
+    assert not provider._voice_cursors
+
+
+def test_invalid_voice_revision_cannot_displace_valid_focus(provider):
+    from uuid import uuid4
+    call = str(uuid4())
+    record(provider, "The cobalt capsule label is blue.")
+    assert "blue" in _scoped_read(provider, call, 1)
+    with pytest.raises(ValueError):
+        _scoped_read(provider, call, 2, turn_id="invalid")
+    with pytest.raises(ValueError):
+        provider.voice_recall_block(query="x" * 501, session_id="conduit-voice:" + call,
+            voice_turn=dict(call_id=call, turn_id=str(uuid4()), revision=2))
+    assert "blue" in _scoped_read(provider, call, 2, previous=1)
+
+
+def test_scoped_voice_slots_bound_pending_and_completed_reads(provider):
+    from uuid import uuid4
+    calls = [str(uuid4()) for _ in range(33)]
+    for call in calls:
+        _scoped_read(provider, call, 1, timeout=0)
+    assert list(provider._voice_cursors) == calls[1:]
+    provider.on_session_switch("next")
+    assert not provider.context_trace("conduit_voice_recall")
+    assert not provider._voice_cursors
+
+
+@pytest.mark.parametrize("event", ["switch", "end", "correction"])
+def test_queued_voice_is_retired_without_reading_sources(provider, monkeypatch, event):
+    from uuid import uuid4
+    from nexsandglass.runtime import host_context
+    call = str(uuid4())
+    waiting, output = threading.Event(), []
+    provider._lock = ObservedLock(provider._lock, "queued", waiting)
+    lookup = Mock(side_effect=AssertionError("obsolete transcript reached retrieval"))
+    monkeypatch.setattr(host_context, "recall_host_context", lookup)
+    with provider._lock:
+        thread = threading.Thread(name="queued", target=lambda: output.append(_scoped_read(provider, call, 1)))
+        thread.start()
+        assert waiting.wait(2)
+        if event == "switch":
+            provider.on_session_switch("new")
+        elif event == "end":
+            provider.on_session_end([])
+        else:
+            assert not _scoped_read(provider, call, 2, timeout=0)
+    thread.join(3)
+    assert not thread.is_alive() and output == [""]
+    lookup.assert_not_called()
