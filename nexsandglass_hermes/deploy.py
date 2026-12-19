@@ -210,7 +210,7 @@ def _plan(home, report):
     modern = "--no-deps" in help_text
     _check(modern or not runtime[1], "unknown_hermes_cli")
     _check(modern or not report["require_isolated"], "host_cannot_verify_isolation")
-    report.update(installed=current, plugin=kind, installer="hermes" if modern else "legacy")
+    report.update(installed=current, provider=provider, plugin=kind, installer="hermes" if modern else "legacy")
     actions = report["actions"]
     if current != target:
         actions.append("upgrade_package" if current else "install_package")
@@ -234,7 +234,8 @@ def _plan(home, report):
 def _verify(exe, runtime, home, report):
     provider, version, _ = _host(runtime, home)
     kind, plugin_version = _plugin(home / "plugins" / "nyx")
-    _check(provider == "nyx" and version == plugin_version == report["target"], "version_or_provider_mismatch")
+    _check(provider == "nyx" and version == report["target"]
+           and plugin_version == report.get("plugin_target", version), "version_or_provider_mismatch")
     if report["installer"] == "hermes":
         r = install._hermes(exe, str(home), "nyx", "status", "--json",
                             *(["--require-isolated"] if report["require_isolated"] else []))
@@ -253,11 +254,12 @@ def _verify(exe, runtime, home, report):
     report.update(verified=True, installed=version, plugin=kind)
 
 
-def _apply(exe, runtime, home, report, snapshot):
+def _apply(exe, runtime, home, report, snapshot, *, rollback=None):
+    from . import recovery
     import contextlib
     import io
     modern = report["installer"] == "hermes"
-    sha = _revision(report["target"]) if modern else None
+    sha = _revision(report["target"]) if modern and not rollback else None
     plugins = home / "plugins"
     plugin = plugins / "nyx"
     work = home / ".nyx-installing"
@@ -265,10 +267,11 @@ def _apply(exe, runtime, home, report, snapshot):
         work.mkdir(mode=0o700)
     except FileExistsError:
         raise Blocked("unfinished_setup") from None
-    files = [home / "config.yaml", plugins / ".install-metadata.json", home / ".nyx-release"]
+    files = recovery.files(home)
     original = {}
     moved = False
     started = False
+    journal = None
     try:
         _check(_snapshot(home) == snapshot and _plugin(plugin)[0] == report["plugin"], "profile_changed")
         _check(_host(runtime, home)[1] == report["installed"], "runtime_changed")
@@ -277,12 +280,19 @@ def _apply(exe, runtime, home, report, snapshot):
             if original[path] is not None:
                 shutil.copy2(path, work / path.name)
         _check(_snapshot(home) == snapshot, "profile_changed")
+        journal = recovery.prepare(home, work, report)
+        if rollback:
+            _check(journal["before"] == rollback[1]["after"], "profile_changed")
         if plugin.exists():
             plugin.rename(work / "nyx")
             moved = True
         started = True
-        report["dependencies_may_have_changed"] = modern or report["installed"] != report["target"]
-        if modern:
+        _check(recovery.fingerprint(home, work) == journal["before"], "backup_changed")
+        recovery.write(work, journal, "running")
+        report["dependencies_may_have_changed"] = not rollback and (modern or report["installed"] != report["target"])
+        if rollback:
+            recovery.restore(home, work, *rollback)
+        elif modern:
             source = install.SOURCE + ("-vector" if report["plugin"] == "vector" else "")
             r = install._run([exe, "plugins", "install", source, "--enable", "--yes-deps", "--ref", sha],
                              env={**os.environ, "HERMES_HOME": str(home)})
@@ -304,10 +314,25 @@ def _apply(exe, runtime, home, report, snapshot):
                 result = install._hermes(exe, str(home), "config", "set", "memory.provider", "nyx")
                 _check(not result.returncode, "provider_selection_failed")
         _check(_read(home / "nyx.json") == snapshot[home / "nyx.json"], "profile_changed")
+        journal["after"] = recovery.fingerprint(home)
+        if rollback:
+            _check(journal["after"] == rollback[1]["before"], "profile_changed")
+        recovery.write(work, journal, "installed")
         _verify(exe, runtime, home, report)
+        _check(recovery.fingerprint(home) == journal["after"], "profile_changed")
+        recovery.write(work, journal, "verified")
     except BaseException:
+        report["verified"] = False
         report["recovery"] = "review_backup"
         if started:
+            # Until the staged rollback is placed, only our original plugin
+            # has moved. Preserve any intervening edits to the live profile.
+            if rollback and "after" not in journal and not os.path.lexists(plugin):
+                (work / "nyx").rename(plugin)
+                report["recovery"] = "profile_restored"
+                raise
+            if "after" in journal and recovery.fingerprint(home) != journal["after"]:
+                raise Blocked("profile_changed") from None
             if os.path.lexists(plugin):
                 plugin.rename(work / "failed-plugin")
             if moved:
@@ -325,9 +350,20 @@ def _apply(exe, runtime, home, report, snapshot):
         raise
     finally:
         if report["recovery"] != "review_backup":
-            backup = Path(tempfile.mkdtemp(prefix=".nyx-backup-", dir=home))
-            work.rename(backup / "snapshot")
-            report["backup"] = backup.name
+            recovery.archive(home, work, report)
+
+
+def _profile(home):
+    explicit = home if home is not None else os.getenv("HERMES_HOME")
+    _check(home is None or home, "profile_unavailable")
+    profile = Path(explicit or install.default_hermes_home())
+    if not explicit:
+        active = (_read(profile / "active_profile") or b"").strip()
+        _check(active in (b"", b"default"), "specify_active_profile")
+    _check(profile.is_absolute(), "profile_unavailable")
+    _directory(profile)
+    _check(profile.is_dir(), "profile_unavailable")
+    return profile
 
 
 def deploy(home=None, *, apply=False, require_isolated=False):
@@ -336,31 +372,35 @@ def deploy(home=None, *, apply=False, require_isolated=False):
                   recovery="none", dependencies_may_have_changed=False, next_action="review")
     try:
         _check(_VERSION.fullmatch(report["target"]), "unknown_version")
-        explicit = home if home is not None else os.getenv("HERMES_HOME")
-        _check(home is None or home, "profile_unavailable")
-        profile = Path(explicit or install.default_hermes_home())
-        if not explicit:
-            active = (_read(profile / "active_profile") or b"").strip()
-            _check(active in (b"", b"default"), "specify_active_profile")
-        exe, runtime, snapshot = _plan(profile, report)
-        if apply:
-            if report["actions"]:
-                _apply(exe, runtime, profile, report, snapshot)
+        from .recovery import lock
+        profile = _profile(home)
+        with lock(profile):
+            exe, runtime, snapshot = _plan(profile, report)
+            if apply:
+                if report["actions"]:
+                    _apply(exe, runtime, profile, report, snapshot)
+                else:
+                    _verify(exe, runtime, profile, report)
+                report["next_action"] = "restart_hermes" if report["actions"] else "none"
             else:
-                _verify(exe, runtime, profile, report)
-            report["next_action"] = "restart_hermes" if report["actions"] else "none"
-        else:
-            report["next_action"] = "apply" if report["actions"] else "verify"
+                report["next_action"] = "apply" if report["actions"] else "verify"
         report["ok"] = True
     except Blocked as exc:
         report["issues"].append(str(exc))
+        if str(exc) == "unfinished_setup":
+            report["next_action"] = "inspect_recovery"
     except Exception:
         report["issues"].append("setup_failed")
     return report
 
 
 def emit(args):
-    report = deploy(args.hermes_home, apply=args.apply, require_isolated=args.require_isolated)
+    options = dict(apply=args.apply, require_isolated=args.require_isolated)
+    if hasattr(args, "rollback"):
+        from .recovery import recover
+        report = recover(args.hermes_home, rollback=args.rollback, **options)
+    else:
+        report = deploy(args.hermes_home, **options)
     if args.json:
         print(json.dumps(report, sort_keys=True))
     else:

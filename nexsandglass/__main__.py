@@ -25,16 +25,20 @@ def main(argv=None):
     p.add_argument("--hermes-home", default=os.getenv("HERMES_HOME"), help="absolute Hermes profile directory")
     add_status_arguments(p)
     setup = sub.add_parser("setup", help="plan installation or upgrade of Nyx in Hermes", allow_abbrev=False)
-    setup.add_argument("--hermes-home", help="absolute Hermes profile directory")
-    setup.add_argument("--require-isolated", action="store_true", help="require a verified vault service")
-    setup.add_argument("--json", action="store_true")
-    mode = setup.add_mutually_exclusive_group()
-    mode.add_argument("--apply", "--auto", action="store_true", help="apply the plan and verify the provider")
-    mode.add_argument("--dry-run", action="store_true", help="preview only (default)")
+    recover = sub.add_parser("recover", help="inspect or recover a Hermes setup", allow_abbrev=False)
+    recover.add_argument("--rollback", metavar="BACKUP", help="restore a named profile backup")
+    for command in (setup, recover):
+        command.add_argument("--hermes-home", help="absolute Hermes profile directory")
+        command.add_argument("--require-isolated", action="store_true", help="require a verified vault service")
+        command.add_argument("--json", action="store_true")
+        mode = command.add_mutually_exclusive_group()
+        flags = ["--apply", "--auto"] if command is setup else ["--apply"]
+        mode.add_argument(*flags, action="store_true", help="apply the plan")
+        mode.add_argument("--dry-run", action="store_true", help="preview only (default)")
     parsed = parser.parse_args(args)
     if args[:1] == ["search"]:
         return memory_cli.cmd_search(parsed)
-    if args[:1] == ["setup"]:
+    if args[:1] in (["setup"], ["recover"]):
         from nexsandglass_hermes import deploy
         return deploy.emit(parsed)
     return status.emit(parsed, parsed.hermes_home)

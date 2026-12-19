@@ -263,6 +263,17 @@ def _initialize(a):
         Custody(a.client_uid, a.admin_uid, a.client_store, route, (keys / "provider.key").read_text("ascii").strip())
 
 
+def _check_material(a):
+    """As the service UID, check existing private files without opening SQLite."""
+    from .core.vault_custody import private, service_store
+    root, keys = STATE / a.name, ETC / a.name
+    service_store(root, keys / "vault.key")
+    api = keys / "provider.key"
+    private(api)
+    check(0 < api.stat().st_size <= 16384 and (root / vault.DB_NAME).stat().st_size > 0,
+          "invalid_material")
+
+
 def _stage(a, source, service):
     root, keys = STATE / a.name, ETC / a.name
     root.mkdir(mode=0o700)
@@ -316,6 +327,9 @@ def _deploy(a, report):
     binding = registry / str(a.client_uid)
     receipt = ETC / (a.name + ".json")
     new = not os.path.lexists(receipt)
+    repair = getattr(a, "repair", False)
+    check(not repair or not new, "missing_receipt")
+    missing_unit = not os.path.lexists(unit)
     for path in (registry, STATE):
         if os.path.lexists(path):
             _trusted(path, directory=True)
@@ -329,7 +343,10 @@ def _deploy(a, report):
                                   "install_unit"])
     else:
         _trusted(receipt, private=True)
-        _trusted(unit)
+        if missing_unit:
+            check(repair, "unit_repair_required")
+        else:
+            _trusted(unit)
     check(_child(client, "_client_check", a).returncode == 0, "client_not_ready")
     service = _accounts(a, new)
     if not service:
@@ -346,10 +363,20 @@ def _deploy(a, report):
         _write(unit, _unit(a), mode=0o644)
         _write(receipt, spec)
     else:
-        check(receipt.read_text() == spec and unit.read_text() == _unit(a), "deployment_changed")
+        check(receipt.read_text() == spec and (missing_unit or unit.read_text() == _unit(a)),
+              "deployment_changed")
         if os.path.lexists(binding):
             _trusted(binding)
             check(binding.read_text() == target + "\n", "binding_changed")
+        if repair:
+            check(_child(service, "_check_material", a).returncode == 0, "review_service_material")
+        if missing_unit:
+            check(_system("show", "-p", "LoadState", "--value", unit.name) == "not-found"
+                  and not _system("show", "-p", "DropInPaths", "--value", unit.name), "unit_conflict")
+            report["actions"].append("install_unit")
+            if not a.apply:
+                return
+            _write(unit, _unit(a), mode=0o644)
     _activate(a, unit, client, target, binding, report)
 
 
@@ -382,6 +409,7 @@ def main(argv=None):
     for arg in ("hermes-home", "client-store", "endpoint", "model"):
         cli.add_argument("--" + arg, required=True)
     cli.add_argument("--from-snapshot", action="store_true", help="use prepared offline vault.db and vault.key")
+    cli.add_argument("--repair", action="store_true", help="repair a recorded deployment without provisioning")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="provision and verify the service")
     mode.add_argument("--dry-run", action="store_true", help="preview only (default)")

@@ -5,6 +5,12 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.33.0 (2026-12-19) — Recover interrupted installations and roll back Hermes profiles
+
+- Start with `nyx recover --dry-run --json`. On POSIX, setup and recovery coordinate with a profile lock. Recovery can restore an interrupted preparation or verify a completed installation. Unknown or changed files and interruptions inside the host installer require review.
+- Use `nyx recover --rollback BACKUP` to preview a recorded profile rollback. Explicit application restores compatible official plugins and managed configuration, verifies Hermes and creates a reverse backup. The shared Python package stays installed. Memories, vault entries and keys stay in place.
+- Administrators can use `nyx vault-setup --repair` with the original arguments to recover a missing systemd unit from an existing deployment record. Missing service material blocks repair. No new accounts, databases or keys are provisioned in this mode.
+
 ### v7.32.1 (2026-12-19) — Nyx search
 
 - Hermes and MCP now advertise `nyx_search`. MCP reports the server as Nyx and the tool title as “Nyx search”. Restart Hermes or reconnect the client to refresh cached tools.

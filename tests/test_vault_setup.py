@@ -212,3 +212,36 @@ def test_write_preserves_existing_files(tmp_path):
     with pytest.raises(FileExistsError):
         setup._write(p, "new")
     assert p.read_text() == "original" and stat.S_IMODE(p.stat().st_mode) == 0o600
+
+
+def test_repair_only_recreates_recorded_missing_unit(layout, args):
+    args.repair = args.apply = True
+    assert setup.deploy(args)["issues"] == ["missing_receipt"]
+    args.repair = False
+    assert setup.deploy(args)["verified"]
+    unit = setup.UNITS / "nyx-vault-personal.service"
+    original = unit.read_bytes()
+    unit.unlink()
+    assert setup.deploy(args)["issues"] == ["unit_repair_required"]
+    args.repair = True
+    args.apply = False
+    assert setup.deploy(args)["actions"] == ["install_unit"] and not unit.exists()
+    args.apply = True
+    args.model = "other"
+    assert setup.deploy(args)["issues"] == ["deployment_changed"] and not unit.exists()
+    args.model = "private-model"
+    assert setup.deploy(args)["verified"] and original == unit.read_bytes()
+    assert layout["calls"].count("stage") == 1
+    unit.write_text("custom")
+    assert setup.deploy(args)["issues"] == ["deployment_changed"] and unit.read_text() == "custom"
+
+
+def test_repair_stops_on_missing_material(layout, args, monkeypatch):
+    args.apply = True
+    assert setup.deploy(args)["verified"]
+    unit = setup.UNITS / "nyx-vault-personal.service"
+    unit.unlink()
+    args.repair = True
+    monkeypatch.setattr(setup, "_child", lambda account, method, *rest:
+                        SimpleNamespace(returncode=int(method == "_check_material")))
+    assert setup.deploy(args)["issues"] == ["review_service_material"] and not unit.exists()
