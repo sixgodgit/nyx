@@ -2,80 +2,101 @@
 
 <h1>Nyx</h1>
 
-**Memory that stays with your agent.**
-
-Remember the original · Find the context · Keep control
+**Local memory for personal agents, grounded in what you actually said.**
 
 [![PyPI](https://img.shields.io/pypi/v/nyx-memory?color=6f42c1)](https://pypi.org/project/nyx-memory/) [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?logo=python&logoColor=white)](https://pypi.org/project/nyx-memory/) [![CI](https://github.com/sixgodgit/nyx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sixgodgit/nyx/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f)](https://github.com/sixgodgit/nyx/blob/main/LICENSE)
 
 **English** · [简体中文](https://github.com/sixgodgit/nyx/blob/main/README.zh-CN.md)
 
-[Quick start](#quick-start) · [Capabilities](#capabilities) · [Configuration](#configuration) · [Benchmarks](#benchmark) · [Documentation](#documentation)
+[Quick start](#quick-start) · [Capabilities](#how-nyx-uses-memory) · [GPT-Live](#voice-with-conduit-gpt-live) · [Controls](#find-correct-and-forget) · [Recovery](#configuration-and-recovery) · [Vault](#credential-vault) · [Benchmarks](#benchmarks) · [Docs](#documentation)
 
 </div>
 
-Nyx is a **local, single-user memory layer** for personal agents. Connect it to
-[Hermes](https://github.com/NousResearch/hermes-agent), an MCP client, or your own Python application.
-It keeps source-linked records, retrieves dated evidence, and tracks how facts and preferences change.
-The default installation has **zero runtime dependencies** and needs no model or API key to record memories.
+Nyx stores long-term memory locally for **one user**. It retrieves dated records with their sources, tracks changes and lets you inspect, correct or forget what it keeps. The base package needs Python 3.10+ and has no third-party runtime dependencies. Recording and basic search work without a model or API key.
 
-> **Current release: [7.34.0](https://github.com/sixgodgit/nyx/releases/tag/v7.34.0).**
-> Voice recall now drops outdated results when a newer transcript reaches Nyx or Hermes changes sessions.
-> Use `nyx recover --dry-run --json` to check an interrupted setup. Profile rollback preserves memories, vault entries and the shared Python environment.
-> Hermes and MCP now advertise `nyx_search`. For standalone memory, run `nyx search Miso`. For a Hermes profile, use `hermes nyx search Miso`.
-> [Search compatibility](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#mcp-tools) · [Vault setup](https://github.com/sixgodgit/nyx/blob/main/docs/agent-vault-setup.md) · [Agent setup](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md)
+> **Last week** — “I left the spare brass key in the blue drawer.”
+>
+> **Today** — “Where did I leave the spare brass key?”
+>
+> Nyx can retrieve last week's note so the agent can tell you where you last left the key. Knowing whether it is still there takes a fresh observation.
+
+**[v7.34.0](https://github.com/sixgodgit/nyx/releases/tag/v7.34.0)** improves voice recall. A newer transcript revision or a session change reported by Hermes retires outdated work, even while a lookup is waiting to run. [Changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
 ## Quick start
 
-Choose the integration that runs your agent. The PyPI package is **`nyx-memory`**;
-the Python import is **`nexsandglass`**. Requires Python 3.10+.
+| Goal | Integration | When memory runs |
+| --- | --- | --- |
+| Remember text conversations automatically | [Hermes](#install-or-upgrade-nyx-in-hermes) | Standard text hooks record turns and retrieve context |
+| Ask natural follow-ups in voice calls | [Conduit GPT-Live](#voice-with-conduit-gpt-live) | Compatible clients can request memory at startup and during a call once sharing is enabled |
+| Give Claude Code or another client memory tools | [MCP](#mcp-clients) | The client decides when to call `nyx_search` and other tools |
+| Build memory into an application | [Python](#python) | Your code chooses the store and when to read or write |
 
-### Hermes
+<a id="hermes"></a>
 
-**Agent-assisted setup or upgrade**. Use uvx to preview changes for the current Hermes profile, then apply them.
+### Install or upgrade Nyx in Hermes
+
+**If your agent manages the host, give it this request.**
+
+> Install or upgrade Nyx to 7.34.0 for the active Hermes profile. Preview changes first. Preserve my memories, vault, data directory and permissions. Stop and explain any provider conflict, profile mismatch or failed safety check. Verify that Hermes loads Nyx and tell me if a restart is needed. Keep secrets, raw configuration and backups out of chat.
+
+**Run setup from a terminal**
+
+Use the account and profile that run [Hermes](https://github.com/NousResearch/hermes-agent). Have Git and [uv](https://docs.astral.sh/uv/) available.
+
+- To target a specific profile, pass its absolute path with `--hermes-home`.
+- For an existing local vault, choose `nyx-memory[vault]` or `nyx-memory[vault-keyring]` as described in the [setup guide](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md). Keep the version pin.
+- If isolation is required, add `--require-isolated` to both commands.
 
 ```bash
 uvx --from 'nyx-memory==7.34.0' nyx setup --dry-run --json
+```
+
+The command above only previews changes. Check that `ok` is `true` and review `actions` before applying the plan.
+
+```bash
 uvx --from 'nyx-memory==7.34.0' nyx setup --apply --json
 ```
 
-Existing memories, vault contents and storage locations stay in place. Restart Hermes when prompted.
+Look for `ok=true` and `verified=true`. If `next_action` is `restart_hermes`, reopen your terminal session or run `hermes gateway restart` when convenient. Setup leaves your active session running.
 
-**Manual installation**
+```bash
+hermes memory status
+hermes nyx status --json
+```
+
+Check for provider `nyx` and status `available`. Try the spare-key example in a regular text conversation, then ask where you left the key. To inspect the record, run `hermes nyx search "brass key"`.
+
+<details>
+<summary>Manual installation, semantic search and importing past conversations</summary>
+
+Recent Hermes versions can install the official plugin directly. Selecting the provider changes the active profile.
 
 ```bash
 hermes plugins install sixgodgit/nyx/hermes-plugin --enable
 hermes config set memory.provider nyx
-hermes gateway restart
 ```
 
-For a terminal session, restart Hermes instead of its gateway. Hermes installs Nyx into its own
-Python environment. Its standard text-agent hooks record turns and retrieve context automatically.
+Restart and verify as above. For local semantic search, use the plugin path `sixgodgit/nyx/hermes-plugin-vector`. It downloads a model on first use. To import older conversations, run `hermes nyx import` and review the session list before confirming.
 
-Optional chat commands and earlier conversation history:
+[Hermes guide](https://github.com/sixgodgit/nyx/blob/main/nexsandglass_hermes/README.md) · [Older Hermes versions](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#installation)
 
-```bash
-hermes plugins enable nyx-commands
-hermes nyx import
-```
+</details>
 
-The import command lists conversations and asks before importing.
-For semantic search, choose `sixgodgit/nyx/hermes-plugin-vector` instead of `hermes-plugin`;
-the local model downloads on first use.
-
-[Full Hermes guide](https://github.com/sixgodgit/nyx/blob/main/nexsandglass_hermes/README.md)
-· [Older Hermes installation](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#installation)
+<a id="mcp-tools"></a>
 
 ### MCP clients
+
+For Claude Code, run these commands in your chosen Python environment.
 
 ```bash
 python -m pip install nyx-memory
 claude mcp add nyx -- python -m nexsandglass.interfaces.sandglass_mcp
 ```
 
-For Claude Desktop or another MCP client, add the server to its configuration:
+<details>
+<summary>Claude Desktop and other clients that use JSON configuration</summary>
 
 ```json
 {
@@ -88,146 +109,144 @@ For Claude Desktop or another MCP client, add the server to its configuration:
 }
 ```
 
-Use the Python executable where Nyx is installed. MCP provides tools; the client controls when they run.
-[Tool reference](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#mcp-tools).
+If the client cannot find Nyx, set `command` to the absolute path of the Python interpreter where you installed it.
+
+</details>
+
+Reconnect the client and look for `nyx_search`. MCP provides tools for search, source reads, feedback and more. Automatic conversation capture depends on the host integration. [Tool reference](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#mcp-tools)
+
+<a id="python"></a>
 
 ### Python
 
-```bash
-python -m pip install nyx-memory
-```
+Run `python -m pip install nyx-memory`, then try this in an empty directory. The PyPI distribution is `nyx-memory` and the Python import remains `nexsandglass`.
 
 ```python
 from nexsandglass.runtime import StoreContext, observe, recall
 
 with StoreContext("./nyx-data").bind():
-    observe("My cat is called Miso.", source="user")
-    print(recall("What is my cat called?").text)
+    observe("I left the spare brass key in the blue drawer.", source="user")
+    print(recall("Where did I leave the spare brass key?").text)
+    # I left the spare brass key in the blue drawer.
 ```
 
-`StoreContext` binds the core operations to an explicit local directory.
-For evidence IDs, request correlation and complete-item context budgets, see the
-[typed recall API](https://github.com/sixgodgit/nyx/blob/main/docs/recall-contracts.md).
+This example writes to `./nyx-data`. In an application, the host selects the authorized store and assigns the source. Reserve `source="user"` for the user's own statements. [Typed recall API](https://github.com/sixgodgit/nyx/blob/main/docs/recall-contracts.md)
 
 <a id="capabilities"></a>
 
-## What Nyx brings to your agent
+## How Nyx uses memory
 
-| Capability | What you get |
+| Capability | What it does in a conversation |
 | --- | --- |
-| **Personal context** | Trusted owner statements about preferences, health, family and standing requests, supplied to supported Hermes context hooks. |
-| **Evidence retrieval** | Full-text, inverted-index, TF-IDF and entity routes, bounded Chinese/English aliases, and optional semantic search. Results retain dates and sources. |
-| **Changes over time** | Separate “when it was true” from “when it was learned”; preserve negation and supported preference corrections. |
-| **Follow-ups** | Recognized, dated plans can appear near their due date and after it while the outcome is unknown. The agent decides whether to ask. |
-| **Source boundaries** | Trust is bound at write time. Unverified sources are labelled; language metadata does not grant authority. |
-| **Recoverable forgetting** | Quarantine removes memories from recall immediately. Restore during retention; permanent purge is irreversible. |
-| **Familiarity signals** | Déjà Vu distinguishes unfamiliar queries from possible traces worth investigating, with documented false-positive limits. |
+| **Original evidence** | Keeps the filtered record with an ID, date and source. Unverified material such as tool output carries a source label. |
+| **Cross-session search** | Combines full-text, entity and TF-IDF retrieval with supported English and Chinese aliases. Local or remote embeddings are optional. |
+| **Changes over time** | Tracks when a fact applied and when it was learned. Supported corrections and negation preserve the history behind a preference. |
+| **Working memory** | For supported short follow-ups from the same speaker, Hermes can revisit the previous turn's single trusted source. Hosts can also track a task, scene version and pending items explicitly. |
+| **Personal context** | Supplies trusted preferences, standing requests and upcoming plans. The agent decides whether to ask a follow-up. |
+| **Context limits** | Fits complete evidence within a shared budget that includes headings, dates and source labels. Diagnostics can trace evidence IDs without recording the text. |
 
-### A traceable memory path
+Use `hermes nyx media` to register photos, recordings and video. Content analysis requires a configured backend. Automatic chat-media ingestion is still pending. [How it works](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#how-it-works) · [Context budgets](https://github.com/sixgodgit/nyx/blob/main/docs/context-composition.md)
 
-1. **Record** the filtered original with an ID, source and observation time.
-2. **Build views** for profile facts, follow-ups and search, retaining their source bindings.
-3. **Retrieve and check** active evidence for relevance, trust and deletion state.
-4. **Compose context** within a shared estimated-token budget, admitting complete evidence units.
+<a id="voice"></a>
 
-Generated context has a content-free trace. Delivery and model use remain unknown until the host acknowledges them.
-[Architecture and implementation](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#how-it-works).
+## Voice with Conduit GPT-Live
 
-### Voice through Hermes Conduit
+**Do I need to say “search Nyx” every time?** Compatible GPT-Live clients can request memory automatically from a settled transcript. For ChatGPT subscription calls, check both ends of the connection.
 
-Nyx can provide trusted profile facts and due follow-ups through `voice_prompt_block()` and a compatible
-Conduit notifier. Select Nyx as the Hermes memory provider and enable the client's memory-sharing option.
+1. **Hermes** — Select `nyx` as the active profile's memory provider and install a compatible Conduit notifier. An MCP connection alone leaves the provider selection unchanged.
+2. **Conduit** — Check Nyx under **Memory and delegation** and enable **Use Hermes memory** in GPT-Live settings. The voice service receives the selected memory when you share it.
+3. **Start a new call** — Adjacent-turn follow-ups require Conduit iOS **2.7.0 build 299** or later and notifier **0.243.0** or later.
 
-With Conduit iOS 2.7.0 build 299 or newer and notifier 0.243.0 or newer, GPT-Live can
-recall a trusted memory from the preceding turn in the same call. The client must have queued
-the previous memory result. Enable Hermes memory in Conduit and select Nyx in Hermes.
-[Voice setup](https://github.com/sixgodgit/nyx/blob/main/docs/conduit-voice.md)
-· [Provider/client capability matrix](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-voice-memory.md).
+| Stage | What happens |
+| --- | --- |
+| Call startup | A compatible host can request trusted profile facts and due follow-ups. |
+| A finished utterance | The client can start a time-limited lookup. An original record and its qualifications must fit together or the record is omitted. |
+| An immediate follow-up | If the client queued one trusted result, Nyx can reread that source for a supported short follow-up in the same call. |
+| Correction, hang-up or reconnect | Nyx drops superseded revisions it knows about. The client checks the live connection, sharing permissions and latest transcript, and rotates the call ID on reconnect. |
+
+A [seven-turn replay](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-continuous-interaction.md) exercised Chinese and English follow-ups, reconnects and timeouts with Conduit's Swift coordinator, the notifier route and Nyx. **The send queue was simulated.** A voice model may start answering before recall finishes. Device latency and actual model use still need live-call testing.
+
+[Startup memory](https://github.com/sixgodgit/nyx/blob/main/docs/conduit-voice.md) · [In-call recall](https://github.com/sixgodgit/nyx/blob/main/docs/bounded-voice-recall.md) · [Other voice modes](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-voice-memory.md)
 
 <a id="memory-control"></a>
 
-## Your memory, your controls
+## Find, correct and forget
 
-With `nyx-commands` enabled, these run in Hermes without asking the model to manage your data:
+| Where | Action | Command or tool |
+| --- | --- | --- |
+| Hermes or MCP | Agent search | `nyx_search` |
+| Standalone terminal | Search the standalone store | `nyx search "brass key"` |
+| Hermes terminal | Search the active profile or read a record | `hermes nyx search "brass key"` · `hermes nyx show <id>` |
+| Hermes terminal | Correct a record | `hermes nyx edit <id> "corrected text"` |
+| Hermes terminal | Forget or restore | `hermes nyx forget <id>` · `hermes nyx restore <id>` |
+| Hermes chat | Check, pause or resume recording | `/nyx status` · `/nyx pause` · `/nyx resume` |
+| Hermes chat | Quarantine the last turn or inspect follow-ups | `/nyx forget-last` · `/nyx follow-ups` |
 
-| Action | Command |
-| --- | --- |
-| Check recording state | `/nyx status` |
-| Pause or resume automatic recording | `/nyx pause` · `/nyx resume` |
-| Quarantine this chat's last turn | `/nyx forget-last` |
-| Inspect or disable follow-ups | `/nyx follow-ups` · `/nyx follow-ups off` |
-| Search or inspect a record | `hermes nyx search Miso` · `hermes nyx show <id>` |
-| Correct, forget or restore a record | `hermes nyx edit <id> "corrected text"` · `hermes nyx forget <id>` · `hermes nyx restore <id>` |
+For chat commands, run `hermes plugins enable nyx-commands` and restart Hermes. Hermes workflows that require the old `sandglass_search` tool can set `NYX_LEGACY_SEARCH=1` and restart.
 
-Quarantine retention defaults to **30 days**. Hermes automatically purges expired entries at most once a day
-when `auto_purge` is enabled. Back up the complete data directory; a permanent purge cannot be undone.
-
-Photos, recordings and video can also be registered through `hermes nyx media`.
-Understanding requires a configured backend; there is no built-in model or automatic chat-media ingestion.
-[Operations, media and troubleshooting](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#faq).
+**Forgetting immediately excludes a record from recall.** Quarantine lasts **30 days** by default. With `auto_purge` enabled, Hermes purges expired records at most once a day. Permanent purge is irreversible. Automatic cleanup, manual purge and immediate forgetting all leave vault credentials intact.
 
 <a id="configuration"></a>
 
-## Configuration
+## Configuration and recovery
 
-Start with `hermes memory setup`. Hermes stores per-profile settings in `$HERMES_HOME/nyx.json`
-and API secrets in `.env`.
+Use `hermes memory setup` to configure the active profile. Hermes keeps Nyx settings in `$HERMES_HOME/nyx.json`. Use the host's secret configuration for API keys.
 
 | Setting | Purpose |
 | --- | --- |
-| `data_dir` | Where this profile's Nyx data lives. Default: `~/.neurobase`. |
-| `semantic` | `auto`, `local`, `api` or `off`; choose whether and how embeddings are used. |
-| `context_tokens` | Shared estimated budget for Nyx's returned startup snapshot and current hook; `0` disables those automatic context hooks. |
-| `response_language` | Explicit preferred answer language, separate from input language and interface wording. |
-| `lang` | Terminal and setup language: `auto`, `en` or `zh`. |
-| `follow_ups` · `auto_purge` | Control follow-up context and automatic purge of expired quarantine entries. |
+| `data_dir` | Defaults to `~/.neurobase`. Choose distinct directories for profiles that need separate stores. |
+| `semantic` | Select `auto`, `local`, `api` or `off` for embeddings. |
+| `context_tokens` | Estimated budget shared by the startup snapshot and current context. Set `0` to disable those automatic hooks. |
+| `response_language` · `lang` | Preferred answer language and terminal interface language, respectively. |
+| `follow_ups` · `auto_purge` | Control follow-up context and automatic cleanup of expired records. |
 
-For standalone Python/MCP, the corresponding environment options include `NEXSANDBASE_HOME`,
-`NYX_EMBED`, `NYX_CONTEXT_TOKENS`, `NYX_RESPONSE_LANGUAGE` and `NYX_LANG`.
+Standalone and MCP users can select a store with `NEXSANDBASE_HOME`. If setup reports `storage_conflict`, check whether that variable and the active profile’s `data_dir` point to different locations. Verify the intended store before retrying the preview. Leave both directories intact.
 
-For a deployment check without opening local databases, run `hermes nyx status --json`.
-Standalone installations can use `python -m nexsandglass status --json`. A successful preflight
-still leaves live recall and model behavior to be tested.
+[Options and environment variables](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#configuration) · [Language settings](https://github.com/sixgodgit/nyx/blob/main/docs/language-presentation.md)
+
+**If setup stops midway**, stop concurrent installers and profile edits. Keep `.nyx-installing` in place. On POSIX hosts with directory locking, preview recovery using the original profile, vault dependencies and isolation requirements.
 
 ```bash
-hermes nyx doctor
-# Standalone installation:
-python -m nexsandglass.doctor
+uvx --from 'nyx-memory==7.34.0' nyx recover --dry-run --json
 ```
 
-The doctor reports subsystem health and degraded paths. A successful check is not a measure of model answer quality.
-[All options and defaults](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#configuration)
-· [Language settings](https://github.com/sixgodgit/nyx/blob/main/docs/language-presentation.md).
+- With `risk=safe` and `ok=true`, review the actions and replace `--dry-run` with `--apply` if needed. An empty action list needs no further work.
+- `confirmation_required` appears when previewing a rollback with `--rollback <backup-name>`. Confirm the selected backup before applying it. Rollback restores compatible plugins and managed configuration. The shared Python package, memories, vault and keys stay in place.
+- For `blocked`, keep the evidence for review. Windows hosts and older backups without integrity records need manual review.
+
+For runtime issues, check the profile and vault settings with `hermes nyx status --json`, then inspect subsystems with `hermes nyx doctor`. Standalone installations provide `nyx status --json` and `nyx doctor`.
+
+[Setup and rollback](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md) · [Status reports](https://github.com/sixgodgit/nyx/blob/main/docs/agent-status.md) · [Diagnostics and troubleshooting](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#faq)
 
 <a id="privacy"></a>
 
 ## Data and privacy
 
-Your memory lives in a local directory. The journal preserves raw-record compatibility; `nyx.db` retains
-canonical IDs, source bindings and tombstones. **Keep the complete store when backing up or migrating**.
-The journal alone does not replace the database's identity and lifecycle metadata.
+Basic retrieval runs locally. Local embeddings require a first-use model download. Remote embeddings, extraction, analysis and chat models can send relevant text to their providers. Media processing follows the selected backend. Nyx cannot retract context already sent to a model or delete other systems' logs.
 
-The default installation makes no outbound requests. Optional features have explicit data paths:
+**Back up the complete data directory.** The journal preserves the original records and `nyx.db` holds record IDs, source bindings and deletion state. Keep vault keys separate from backups. [Storage reference](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#privacy)
 
-| Option | Network use |
+<a id="vault"></a>
+
+### Credential vault
+
+The default filter hides recognized credentials before recording memories. The vault is opt-in. Regular upgrades preserve the current backend and access policy.
+
+| Mode | Who can see plaintext |
 | --- | --- |
-| Local embeddings | First-use model download; inference runs locally. |
-| Embedding or extraction API | Sends the relevant text to the provider you configure. |
-| L3 LLM analysis | Opt-in; sends relevant memory snippets to the configured model service. |
-| Custom media backend | Follows the local command or backend you configure. |
+| [Local vault](https://github.com/sixgodgit/nyx/blob/main/docs/secret-vault.md) | The owner can retrieve values under the configured disclosure and confirmation policy. |
+| [Model-only checks](https://github.com/sixgodgit/nyx/blob/main/docs/plans/vault-agent-access.md#凭证格式核验) | This optional encrypted-file policy disables Nyx terminal and chat disclosure. After approval, a designated model receives the credential. Chat receives only pass, fail or unknown. |
+| [Isolated Linux service](https://github.com/sixgodgit/nyx/blob/main/docs/vault-service.md) | A separate account holds the database and keys. Format checks require an operator grant and Hermes approval. The service exposes no plaintext read command. |
 
-The default secret filter hides recognized credentials before Nyx stores them. An optional encrypted vault
-supports controlled retrieval. The agent host's own logs and content already sent to a model are outside Nyx's
-deletion boundary.
-[Storage and privacy reference](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#privacy)
-· [Vault design](https://github.com/sixgodgit/nyx/blob/main/docs/secret-vault.md).
+**The selected model provider receives plaintext for format checks.** Host administrators remain trusted. A format check cannot establish whether a credential still works. Permanent deletion in the isolated service requires an operator to confirm with a receipt after a hold of at least **seven days**.
+
+Administrators can deploy the systemd service with `nyx vault-setup` or use `--repair` to restore a missing unit from a verified deployment record. Repair stops if keys or the database are missing. [Deployment and repair](https://github.com/sixgodgit/nyx/blob/main/docs/agent-vault-setup.md)
 
 <a id="benchmark"></a>
 
-## Benchmarks, with context
+## Benchmarks
 
-These are **published historical retrieval runs**, not a new 7.26 evaluation or end-to-end answer accuracy.
-Versions, semantic settings, exclusions and reproduction commands are preserved in the full report.
+These historical retrieval runs measure whether relevant evidence appears near the top of the results. The datasets use different scoring units. Answer accuracy and voice-model use require separate measurements.
 
 | Dataset | Metric | Nyx | Reference |
 | --- | --- | --- | --- |
@@ -235,53 +254,32 @@ Versions, semantic settings, exclusions and reproduction commands are preserved 
 | LoCoMo, 1,536 scored questions | Labelled evidence recall@5 | 0.573 | BM25: 0.498 |
 | BEAM, 100K–1M-token conversations | Labelled evidence recall@10 | 0.454 | BM25: 0.333 |
 
-LongMemEval, LoCoMo and BEAM use different units and setups. Retrieval scores cannot be compared directly with
-third-party LLM-answer/LLM-judge results. Nyx also documents personal scenarios, a small-model PersonaMem study,
-known misses and bounded language regressions.
-
-[Methods, complete results and reproduction](https://github.com/sixgodgit/nyx/blob/main/docs/benchmarks.md)
-· [7.26 language checks and limits](https://github.com/sixgodgit/nyx/blob/main/docs/language-recall.md).
+[Methods, versions and reproduction](https://github.com/sixgodgit/nyx/blob/main/docs/benchmarks.md) · [Chinese and English validation](https://github.com/sixgodgit/nyx/blob/main/docs/language-acceptance.md)
 
 <a id="known-limitations"></a>
 
-## Current scope and next steps
+### Current limits
 
-- **Single-user design.** Trusted hosts can bind separate core stores with `StoreContext`; some legacy L3 and reveal paths still require the default root.
-- **Bounded language rules.** Known Chinese/English aliases and supported corrections work without embeddings. Unseen paraphrases, implicit preferences and ambiguous subjects can still be missed.
-- **Backend-dependent semantics.** Local/API embeddings are optional. Missing or unready models leave degraded capability explicit.
-- **Host-dependent behavior.** Generating context does not prove the agent received it, used it, followed an answer-language hint or made a good follow-up.
-- **Long-context limits.** Multi-hop, summarization and event-ordering remain documented weak spots. Déjà Vu familiarity can produce false positives as history grows.
+Nyx is designed for one user. Some legacy analysis and credential retrieval paths require the default storage root. Chinese and English rules cover known aliases and explicit corrections. Implicit preferences, unfamiliar paraphrases, multi-hop reasoning and event ordering remain challenging. Déjà Vu can report false familiarity as history grows.
 
-M1 and the [scoped LANG-06 validation](docs/language-acceptance.md) shipped in earlier
-versions. 7.27.0 adds M2 working memory and adjacent-turn GPT-Live recall. Device timing and
-model use still require live-call validation.
-[Roadmap and evidence](https://github.com/sixgodgit/nyx/blob/main/PLAN.md)
-· [Detailed limitations](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#known-limitations).
+Upcoming work includes deduplicating call archives, testing on devices and measuring how often models use retrieved evidence. [Roadmap and evidence](https://github.com/sixgodgit/nyx/blob/main/PLAN.md) · [Detailed limitations](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#known-limitations)
 
 <a id="documentation"></a>
 
 ## Documentation
 
-| Looking for… | Start here |
+| Topic | Recommended reading |
 | --- | --- |
-| Complete installation, settings, tools and FAQ | [Reference](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md) |
-| Hermes setup and commands | [Hermes provider guide](https://github.com/sixgodgit/nyx/blob/main/nexsandglass_hermes/README.md) |
-| Original evidence and typed recall | [Recall contracts](https://github.com/sixgodgit/nyx/blob/main/docs/recall-contracts.md) · [Context budgets](https://github.com/sixgodgit/nyx/blob/main/docs/context-composition.md) |
-| Core store isolation and view recovery | [StoreContext](https://github.com/sixgodgit/nyx/blob/main/docs/store-context.md) · [Projection recovery](https://github.com/sixgodgit/nyx/blob/main/docs/projection-readiness.md) |
-| Bilingual rules and presentation | [Adapters](https://github.com/sixgodgit/nyx/blob/main/docs/language-adapters.md) · [Time](https://github.com/sixgodgit/nyx/blob/main/docs/language-time.md) · [Recall](https://github.com/sixgodgit/nyx/blob/main/docs/language-recall.md) · [Presentation](https://github.com/sixgodgit/nyx/blob/main/docs/language-presentation.md) |
-| Familiarity and secrets | [Déjà Vu](https://github.com/sixgodgit/nyx/blob/main/docs/dejavu.md) · [Secret vault](https://github.com/sixgodgit/nyx/blob/main/docs/secret-vault.md) |
-| Measurements or release process | [Benchmarks](https://github.com/sixgodgit/nyx/blob/main/docs/benchmarks.md) · [Maintainer guide](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#releasing) |
-
-<a id="mcp-tools"></a>
-
-**MCP tool index:** [the complete tool table](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#mcp-tools)
-includes search, source reads, feedback, import/export and quarantine behavior.
+| Installation and everyday use | [Reference](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md) · [Hermes guide](https://github.com/sixgodgit/nyx/blob/main/nexsandglass_hermes/README.md) · [Agent setup](https://github.com/sixgodgit/nyx/blob/main/docs/agent-setup.md) |
+| Continuous interaction | [Working memory and replay](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-continuous-interaction.md) · [Voice recall](https://github.com/sixgodgit/nyx/blob/main/docs/bounded-voice-recall.md) |
+| Evidence and storage | [Recall contracts](https://github.com/sixgodgit/nyx/blob/main/docs/recall-contracts.md) · [Store isolation](https://github.com/sixgodgit/nyx/blob/main/docs/store-context.md) · [View recovery](https://github.com/sixgodgit/nyx/blob/main/docs/projection-readiness.md) |
+| Language and retrieval | [Adapters](https://github.com/sixgodgit/nyx/blob/main/docs/language-adapters.md) · [Time](https://github.com/sixgodgit/nyx/blob/main/docs/language-time.md) · [Recall](https://github.com/sixgodgit/nyx/blob/main/docs/language-recall.md) · [Familiarity](https://github.com/sixgodgit/nyx/blob/main/docs/dejavu.md) |
+| Vault, evaluation and releases | [Isolated service](https://github.com/sixgodgit/nyx/blob/main/docs/agent-vault-setup.md) · [Benchmarks](https://github.com/sixgodgit/nyx/blob/main/docs/benchmarks.md) · [Release process](https://github.com/sixgodgit/nyx/blob/main/docs/reference.md#releasing) |
 
 ## Origins and license
 
 Nyx builds on **NexSandglass**, created by NexLSL and its contributors under MIT in June 2026.
-The original journal, retrieval, graph, analysis and MCP work remains part of its history;
-the Python package name `nexsandglass` is retained.
+The project retains its original journal, retrieval, graph, analysis and MCP history, along with the Python package name `nexsandglass`.
 
 Since v3.0, sixgodgit has maintained Nyx and added the memory runtime, identity hub, quarantine,
 source trust, temporal facts, Hermes provider and subsequent capabilities. The complete commit history is preserved.
