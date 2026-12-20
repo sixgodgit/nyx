@@ -568,7 +568,7 @@ def _rollback_journal_append(path: str, offset: int, identity: tuple, payload: b
 
 
 def allocate(text: str, sender: str = "agent", ts: str = None,
-             write_journal: bool = True, journal_path: str = None) -> str:
+             write_journal: bool = True, journal_path: str = None, *, voice_claim=None) -> str:
     """分配一个 mem_id 并（可选）追加到 sandglass.txt。
 
     DB 插入与文件追加在同一把文件锁内完成。普通写入/提交异常会回滚
@@ -645,6 +645,8 @@ def allocate(text: str, sender: str = "agent", ts: str = None,
             _prov.record(conn, mem_id, prov, bound=True)
             from nexsandglass.language import observation
             observation.capture(conn, mem_id)
+            if voice_claim is not None:
+                voice_claim.bind(conn, mem_id)
             if write_journal:
                 os.makedirs(os.path.dirname(jpath) or ".", exist_ok=True)
                 with open(jpath, "a+b") as f:

@@ -54,7 +54,7 @@ def _journal_path():
     return path("sandglass.txt", legacy=_SANDGLASS)
 
 
-def log_message(text: str, sender: str = "agent", return_id: bool = False):
+def log_message(text: str, sender: str = "agent", return_id: bool = False, *, voice_claim=None):
     """写入一条消息到沙漏。
 
     Step 2（ID 中枢接入写路径）：落盘不再自己拼行、自己抢锁，而是委托
@@ -78,6 +78,8 @@ def log_message(text: str, sender: str = "agent", return_id: bool = False):
             text = secret_filter.clean(text)    # 密钥 / 密码不进日志（v7.14.0）
         # AI 低价值回复过滤（V2.1）—— 这类内容不入沙漏，也不进中枢
         if sender == "agent" and _estimate_info_value(text) < 0.3:
+            if voice_claim is not None:
+                voice_claim.finish(filtered=True)
             return fail
 
         from nexsandglass.core import memid
@@ -86,7 +88,8 @@ def log_message(text: str, sender: str = "agent", return_id: bool = False):
         try:
             # 必须把本模块的 _SANDGLASS 传下去 —— 它可能被重定向（测试/多实例），
             # 不传的话中枢写自己的路径，调用方读另一个，等于又开了第二个真相来源。
-            mem_id = memid.allocate(text, sender=sender, journal_path=_journal_path())
+            options = {"voice_claim": voice_claim} if voice_claim is not None else {}
+            mem_id = memid.allocate(text, sender=sender, journal_path=_journal_path(), **options)
         except TimeoutError as e:
             # 旧实现在锁超时后"强制裸写"，那会写出一条中枢不知道的记忆。
             # 宁可这一条写失败并让调用方知道，也不制造中枢与日志的分叉。
@@ -122,7 +125,7 @@ def log_message(text: str, sender: str = "agent", return_id: bool = False):
 
         return mem_id if return_id else True
     except Exception as e:
-        logger.error(f"沙漏写入失败: {e}")
+        logger.error("沙漏写入失败: %s", type(e).__name__ if voice_claim is not None else e)
         return fail
 
 

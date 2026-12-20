@@ -20,7 +20,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 >
 > Nyx 可以找回上周那条记录，供 Agent 说明你上次放钥匙的位置。钥匙现在是否还在那里，需要新的观察才能确认。
 
-**[v7.34.0](https://github.com/sixgodgit/nyx/releases/tag/v7.34.0)** 改进了语音召回。收到更新的转写或 Hermes 会话切换通知后，Nyx 会丢弃仍在排队或检索中的旧结果。[查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
+**[v7.35.0](https://github.com/sixgodgit/nyx/releases/tag/v7.35.0)** 支持识别重复保存的语音片段。通话结束时自动去重需要兼容的 Conduit notifier。[查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
@@ -39,7 +39,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 
 **可以直接把这段话发给负责安装的 Agent。**
 
-> 请为当前 Hermes 档案安装或升级 Nyx 到 7.34.0。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
+> 请为当前 Hermes 档案安装或升级 Nyx 到 7.35.0。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
 
 **在终端运行安装器**
 
@@ -50,13 +50,13 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 - 要求独立保险箱时，预览和应用都加 `--require-isolated`。
 
 ```bash
-uvx --from 'nyx-memory==7.34.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.35.0' nyx setup --dry-run --json
 ```
 
 上面的命令只预览变更。确认 `ok` 为 `true` 且 `actions` 符合预期后，再应用。
 
 ```bash
-uvx --from 'nyx-memory==7.34.0' nyx setup --apply --json
+uvx --from 'nyx-memory==7.35.0' nyx setup --apply --json
 ```
 
 看到 `ok=true` 和 `verified=true` 表示宿主核验通过。如果 `next_action` 为 `restart_hermes`，请重开终端会话，或在方便时执行 `hermes gateway restart`。安装器不会中断当前会话。
@@ -164,6 +164,8 @@ with StoreContext("./nyx-data").bind():
 | 紧接着追问 | 若客户端已将上一轮唯一的可信结果放入发送队列，Nyx 可为支持的简短追问重新读取同一来源。 |
 | 改口、挂断或重连 | Nyx 淘汰已知的过时修订。客户端负责检查当前连接、共享权限和最新转写，重连后更换通话 ID。 |
 
+**保存通话时**，配合[支持回执的 notifier](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) 和兼容的 Hermes 记忆管理器，Nyx 会先核对保存时的通话编号和片段序号。同一片段重试或从会话历史再次导入，都会跳过已写入的记忆，已遗忘的内容也不会因此恢复。换了保存编号会视为另一通电话。只升级 Nyx 时，旧插件的通话结束流程保持原样。
+
 [七轮回放](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-continuous-interaction.md)已用 Conduit 的 Swift 协调器、notifier 接口和 Nyx 验证中英追问、重连与超时。**发送队列是模拟的**。语音模型可能在检索返回前开始回答，真机延迟与模型实际采用率仍待测量。
 
 [开场记忆](https://github.com/sixgodgit/nyx/blob/main/docs/conduit-voice.md) · [通话内召回条件](https://github.com/sixgodgit/nyx/blob/main/docs/bounded-voice-recall.md) · [其他语音模式](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-voice-memory.md)
@@ -207,7 +209,7 @@ with StoreContext("./nyx-data").bind():
 **安装中断时**，先停止并发安装和配置编辑，保留 `.nyx-installing`。在支持目录锁的 POSIX 系统上，用原档案、相同的保险箱依赖和隔离要求预览恢复。
 
 ```bash
-uvx --from 'nyx-memory==7.34.0' nyx recover --dry-run --json
+uvx --from 'nyx-memory==7.35.0' nyx recover --dry-run --json
 ```
 
 - `risk=safe` 且 `ok=true` 时，按计划用 `--apply` 替换 `--dry-run`。若没有待处理动作，无需重复执行。
@@ -262,7 +264,7 @@ uvx --from 'nyx-memory==7.34.0' nyx recover --dry-run --json
 
 Nyx 面向单用户。部分旧版分析和密钥取回路径仍依赖默认存储目录。中英文规则覆盖常见别名和明确更正，隐含偏好、陌生改写、多跳推理和事件排序仍可能出错。历史增长后，Déjà Vu 熟悉度也可能误报。
 
-下一步包括通话归档去重、真机验证和模型采用率评估。[路线与验收记录](https://github.com/sixgodgit/nyx/blob/main/PLAN.md) · [详细局限](https://github.com/sixgodgit/nyx/blob/main/docs/reference.zh-CN.md#known-limitations)
+下一步将验证真机表现和模型实际采用率。[路线与验收记录](https://github.com/sixgodgit/nyx/blob/main/PLAN.md) · [详细局限](https://github.com/sixgodgit/nyx/blob/main/docs/reference.zh-CN.md#known-limitations)
 
 <a id="documentation"></a>
 

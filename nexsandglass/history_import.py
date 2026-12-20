@@ -36,7 +36,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Optional
 
-from nexsandglass.core import hints
+from nexsandglass.core import hints, voice_archive
 from nexsandglass.core.lang import t
 
 # 这些来源里的「用户」不是主人：子 agent 的任务、定时任务的提示、测试、程序调用、机器人之间
@@ -138,11 +138,12 @@ class HermesDB:
         return out
 
     def messages(self, session_id: str, after_id: int = 0) -> list:
+        receipt = "platform_message_id" if "platform_message_id" in self.mcols else "NULL AS platform_message_id"
         rows = self.conn.execute(
-            f"SELECT id, role, content, timestamp FROM messages WHERE session_id = ? AND id > ? AND "
+            f"SELECT id, role, content, timestamp, {receipt} FROM messages WHERE session_id = ? AND id > ? AND "
             f"{self._msg_filter()} ORDER BY id", (session_id, after_id)).fetchall()
-        return [{"id": r["id"], "role": r["role"], "text": text_of(r["content"]), "ts": float(r["timestamp"])}
-                for r in rows]
+        return [{"id": r["id"], "role": r["role"], "text": text_of(r["content"]), "ts": float(r["timestamp"]),
+                 "platform_message_id": r["platform_message_id"]} for r in rows]
 
     def first_user_text(self, session_id: str) -> str:
         r = self.conn.execute(f"SELECT content FROM messages WHERE session_id = ? AND role = 'user' AND "
@@ -203,13 +204,17 @@ def _mark(conn, db: str, session_id: str, last_id: int, turns: int) -> None:
     conn.commit()
 
 
-def already_in_nyx(conn, sender: str, text: str, when: datetime) -> bool:
+def already_in_nyx(conn, sender: str, text: str, when: datetime, *, legacy_only=False) -> bool:
     """Nyx 里是不是已经有这一句（同一边、处理后文本相同、时间相差一天内）。"""
     from nexsandglass.core import memid, secret_filter
     cands = {text.rstrip("\n"), secret_filter.clean(text).rstrip("\n")}
+    sql = "SELECT ts FROM memories WHERE content_hash = ? AND sender = ? AND deleted_at IS NULL"
+    if legacy_only and voice_archive.has_receipts(conn):
+        # Keep the existing heuristic for pre-upgrade writes only. A matching
+        # sentence in another identified call is still a separate observation.
+        sql += " AND NOT EXISTS (SELECT 1 FROM voice_archive_receipts r WHERE r.mem_id=memories.mem_id)"
     for c in cands:
-        for (ts,) in conn.execute("SELECT ts FROM memories WHERE content_hash = ? AND sender = ? AND deleted_at IS NULL",
-                                  (memid.content_hash(c), sender)):
+        for (ts,) in conn.execute(sql, (memid.content_hash(c), sender)):
             try:
                 if abs(datetime.strptime(str(ts)[:19], "%Y-%m-%d %H:%M:%S") - when) <= DEDUP_WINDOW:
                     return True
@@ -225,6 +230,20 @@ def session_turns(db: HermesDB, session: dict, after_id: int = 0) -> list:
     """
     out, pending = [], None
     for m in db.messages(session["id"], after_id):
+        receipt = m.get("platform_message_id")
+        # A saved session can span several calls and batches. Check each
+        # receipt independently without guessing the original grouping.
+        if (session.get("source") == "desktop" and isinstance(receipt, str)
+                and receipt.startswith("conduit-voice:")):
+            if pending is not None:
+                out.append({"ts": pending["ts"], "user": pending, "assistant": None,
+                            "session": session["id"], "last_id": pending["id"]})
+                pending = None
+            out.append({"ts": m["ts"], "user": m if m["role"] == "user" else None,
+                        "assistant": m if m["role"] == "assistant" else None,
+                        "session": session["id"], "last_id": m["id"],
+                        "voice": [{"role": m["role"], "platform_message_id": receipt}]})
+            continue
         if m["role"] == "user":
             if pending is not None:
                 out.append({"ts": pending["ts"], "user": pending, "assistant": None,
@@ -238,6 +257,22 @@ def session_turns(db: HermesDB, session: dict, after_id: int = 0) -> list:
         out.append({"ts": pending["ts"], "user": pending, "assistant": None, "session": session["id"],
                     "last_id": pending["id"]})
     return out
+
+
+class ArchiveReview(RuntimeError):
+    """Stop before advancing the import watermark past an uncertain write."""
+
+
+def _voice_status(provider, rows):
+    try:
+        if provider.voice_archive_protocol != voice_archive.PROTOCOL:
+            raise ArchiveReview()
+        counts = provider.voice_archive_status(rows)
+    except Exception:
+        raise ArchiveReview() from None
+    if counts["review"]:
+        raise ArchiveReview()
+    return counts["missing"]
 
 
 def write_turns(db: HermesDB, provider, turns: list, *, progress=None, language_context=None) -> dict:
@@ -259,6 +294,14 @@ def _write_turns(db: HermesDB, provider, turns: list, *, progress=None, language
     conn = memid.get_conn()
     _progress(conn)
     turns = sorted(turns, key=lambda x: (x["ts"], x["last_id"]))
+    # Timestamps can run backwards after reconnect. Advance each session's
+    # watermark only through the uninterrupted prefix of completed messages.
+    pending = {}
+    for turn in turns:
+        pending.setdefault(turn["session"], []).append(turn["last_id"])
+    for ids in pending.values():
+        ids.sort(reverse=True)
+    completed = set()
     written = dupes = 0
     last = {}                                        # 会话 → 最后写到的消息 id
     count = {}
@@ -266,9 +309,14 @@ def _write_turns(db: HermesDB, provider, turns: list, *, progress=None, language
         for i, tr in enumerate(turns, 1):
             u = tr["user"]["text"] if tr["user"] else ""
             a = tr["assistant"]["text"] if tr["assistant"] else ""
-            if u and already_in_nyx(conn, "user", u, datetime.fromtimestamp(tr["user"]["ts"])):
+            voice = tr.get("voice")
+            if voice and not _voice_status(provider, voice):
+                u, a, dupes = "", "", dupes + 1
+            if u and already_in_nyx(conn, "user", u, datetime.fromtimestamp(tr["user"]["ts"]),
+                                    legacy_only=bool(voice)):
                 u, dupes = "", dupes + 1
-            if a and already_in_nyx(conn, "agent", a, datetime.fromtimestamp(tr["assistant"]["ts"])):
+            if a and already_in_nyx(conn, "agent", a, datetime.fromtimestamp(tr["assistant"]["ts"]),
+                                    legacy_only=bool(voice)):
                 a, dupes = "", dupes + 1
             if u or a:
                 from datetime import timezone
@@ -282,10 +330,17 @@ def _write_turns(db: HermesDB, provider, turns: list, *, progress=None, language
                     "historical_import_explicit" if lang else "historical_import_unknown_frame",
                     lang.input_language if lang else "unknown")
                 with observation.bind(context), clock.frozen(datetime.fromtimestamp(tr["ts"])):
-                    provider.sync_turn(u, a, session_id=f"hermes:{tr['session']}")
+                    meta = dict(messages=voice, voice_archive_protocol=voice_archive.PROTOCOL) if voice else {}
+                    provider.sync_turn(u, a, session_id=f"hermes:{tr['session']}", **meta)
+                    if voice and _voice_status(provider, voice):
+                        raise ArchiveReview()
                 written += 1
                 count[tr["session"]] = count.get(tr["session"], 0) + 1
-            last[tr["session"]] = tr["last_id"]
+            sid = tr["session"]
+            completed.add((sid, tr["last_id"]))
+            while pending[sid] and (sid, pending[sid][-1]) in completed:
+                last[sid] = pending[sid].pop()
+                completed.remove((sid, last[sid]))
             if i % 50 == 0:
                 for sid, mid in last.items():
                     _mark(conn, db.path, sid, mid, count.pop(sid, 0))
@@ -468,7 +523,12 @@ def main(argv=None) -> int:
     def progress(i, n):
         print(t(f"  {i}/{n} turns …", f"  {i}/{n} 轮 …"), flush=True)
 
-    r = write_turns(db, p, plan, progress=lambda i, n: progress(i, n) if i % 500 == 0 else None)
+    try:
+        r = write_turns(db, p, plan, progress=lambda i, n: progress(i, n) if i % 500 == 0 else None)
+    except ArchiveReview:
+        print(t("Voice archive needs review. Import stopped before the unresolved message.",
+                "语音归档需要核对。导入进度停在待核对消息之前。"), file=sys.stderr)
+        return 1
     turns, dupes = r["turns"], r["skipped_dupes"]
     _after_import()
     print(t(f"Done: {turns} turns from {len(chosen)} sessions in {time.time() - t0:.0f}s"

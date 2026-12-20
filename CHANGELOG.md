@@ -5,6 +5,12 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.35.0 (2026-12-20) — Recognize retries of saved voice turns
+
+- With a [compatible Conduit notifier](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) and Hermes memory manager, Nyx reserves each saved fragment before vault capture and recording. A replay with the same saved call ID and index skips completed, filtered or forgotten fragments. Live transcript revisions stay on the read path.
+- Standalone call endings check the saved receipts without replaying the transcript. A failed provider initialization blocks archive writes. An interrupted or overlapping write needs review. This protects against duplicate processing and does not guarantee delivery.
+- Hermes history import recognizes the same receipts in saved desktop sessions, stops before unresolved writes and retains the existing text and time check for older records. A new saved call ID is a new identity. Older plugins keep their existing call-end behavior.
+
 ### v7.34.0 (2026-12-19) — Retire stale voice recalls before waiting on a busy profile
 
 - Nyx registers validated voice revisions before waiting for a profile. A newer revision retires earlier work from the same call even if the new lookup times out. Duplicate and out-of-order reads return empty without waiting for retrieval.

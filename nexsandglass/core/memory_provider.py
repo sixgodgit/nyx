@@ -87,7 +87,7 @@ try:
 except ImportError:
     def tool_error(msg): return json.dumps({"error": msg}, ensure_ascii=False)
 
-from nexsandglass.core import settings as _settings
+from nexsandglass.core import settings as _settings, voice_archive
 from nexsandglass.core.lang import t as _t
 
 logger = logging.getLogger(__name__)
@@ -444,6 +444,8 @@ class NexSandglassProvider(MemoryProvider):
     _config: dict = {}
     _lock = None
     _initialized = False
+    voice_archive_protocol = voice_archive.PROTOCOL
+    _voice_archive_active = False
     _voice_recall_open = False
     _voice_recall_epoch = None
     _voice_transitions = 0
@@ -1332,14 +1334,41 @@ class NexSandglassProvider(MemoryProvider):
           - 用 PromotionEngine 判断是否晋升长期（Promote/SessionOnly/Drop）
           - 只对 promote 的候选经 orchestrator 写长期 engram/fact
         """
+        if self._voice_archive_active and not self._voice_recall_open:
+            return
         if not self._can_write() or _recording.paused():
             return                              # 暂停记录（/nyx pause，v7.20.0）：这一轮不写
         sid = session_id or self._session_id or ""
         written: List[str] = []
+        claims = None
+        # Only an explicitly opted-in archive writer may provide identities.
+        # Ordinary chat message metadata never selects the voice write path.
+        if self._voice_archive_active or kwargs.get("voice_archive_protocol") == self.voice_archive_protocol:
+            try:
+                sides = voice_archive.parse(messages)
+                if (bool(sides["user"]) != bool(user_content) or
+                        bool(sides["assistant"]) != bool(assistant_content)):
+                    raise ValueError("voice archive side mismatch")
+                claims = voice_archive.reserve(sides)
+            except Exception:
+                logger.warning("Nyx voice archive requires review")
+                return
+            if not claims:
+                return
+            if "user" not in claims:
+                user_content = ""
+            if "assistant" not in claims:
+                assistant_content = ""
         # 密钥 / 密码在进入任何存储之前隐去：日志、中枢、engram、影子沙、图谱、向量都只见到占位符（v7.14.0）
-        user_content, assistant_content = self._scrub_turn(user_content, assistant_content)
+        try:
+            user_content, assistant_content = self._scrub_turn(user_content, assistant_content)
+        except Exception:
+            if claims is None:
+                raise
+            logger.warning("Nyx voice archive sanitization failed, review receipts")
+            return
         user_src = self._user_source(turn_author)
-        pairs = [(user_content, user_src, user_src), (assistant_content, "agent", "assistant")]
+        pairs = [(user_content, user_src, user_src, "user"), (assistant_content, "agent", "assistant", "assistant")]
         _turn_begin(sid)                        # 与下面的 finally 成对：/nyx forget-last 等这一轮写完
         try:
             from nexsandglass.runtime.orchestrator import get_orchestrator
@@ -1347,18 +1376,19 @@ class NexSandglassProvider(MemoryProvider):
             orch = get_orchestrator()
             eng = PromotionEngine(use_llm=False, timeout=2.0)
 
-            for msg, sender, source in pairs:
+            for msg, sender, source, role in pairs:
                 if not msg:
                     continue
                 mid = ""
                 # 1. raw 落沙（审计日志，始终保留）
                 try:
                     from nexsandglass.core.sandglass_log import log_message
-                    mid = log_message(msg, sender, return_id=True)
+                    options = {"voice_claim": claims[role]} if claims is not None else {}
+                    mid = log_message(msg, sender, return_id=True, **options)
                     if mid:
                         written.append(mid)
                 except Exception as e:
-                    logger.warning("sync_turn raw 落沙失败: %s", e)
+                    logger.warning("sync_turn raw 落沙失败: %s", type(e).__name__ if claims is not None else e)
                 if not mid:
                     # A failed or deliberately filtered raw write cannot acquire
                     # provenance by matching some older message with the same text.
@@ -1367,18 +1397,27 @@ class NexSandglassProvider(MemoryProvider):
                 try:
                     cand = eng.observe(msg)
                     if cand.disposition == "promote":
-                        orch.observe(msg, source=source, raw_already_logged=True,
-                                     source_mem_id=mid, session_id=sid)
+                        formed = orch.observe(msg, source=source, raw_already_logged=True,
+                                              source_mem_id=mid, session_id=sid)
+                        if claims is not None and not formed.ok:
+                            logger.warning("Nyx voice archive promotion requires review")
+                            continue
+                    if claims is not None:
+                        claims[role].finish()
                 except Exception as e:
-                    logger.warning("sync_turn 晋升失败: %s", e)
+                    logger.warning("sync_turn 晋升失败: %s", type(e).__name__ if claims is not None else e)
             self._turn_count += 1
             self._index_semantic()
         except Exception as e:
+            if claims is not None:
+                # A fallback without receipts can duplicate an already committed side.
+                logger.warning("Nyx voice archive interrupted, review receipts")
+                return
             # 降级：orchestrator 不可用时回退到直连落沙（保持可用性），打 warning
             logger.warning("sync_turn 主路径失败，fallback 直连落沙: %s", e)
             try:
                 from nexsandglass.core.sandglass_log import log_message
-                for msg, sender, _ in pairs:
+                for msg, sender, _, _ in pairs:
                     if msg:
                         log_message(msg, sender)
                 self._turn_count += 1
@@ -1735,6 +1774,10 @@ class NexSandglassProvider(MemoryProvider):
                    note="Pass it to the user, and remind them that this value also went to the model provider and "
                         "stays in the session log.")
 
+    def voice_archive_status(self, messages: list) -> dict:
+        """Trusted host diagnostic. Only counts, never transcript or call IDs."""
+        return voice_archive.reconcile(messages)
+
     def on_session_end(self, messages: List[Dict[str, Any]]) -> None:
         """会话结束——偏移检查；宿主没调过 sync_turn 时才补落最后几轮（B1 兜底）。
 
@@ -1745,7 +1788,20 @@ class NexSandglassProvider(MemoryProvider):
         self._turn_focus = None
         self._working_turn_session = None
         try:
-            if self._can_write() and not self._turn_count and not _recording.paused():
+            if self._voice_archive_active:
+                if not self._voice_recall_open:
+                    return
+                # End-of-call is reconciliation only, including after a timeout,
+                # a denied sync or a retry on a new provider instance.
+                if messages and self._can_write() and not _recording.paused():
+                    try:
+                        counts = self.voice_archive_status(messages)
+                        if counts["missing"] or counts["review"]:
+                            logger.warning("Nyx voice archive missing=%d review=%d",
+                                           counts["missing"], counts["review"])
+                    except Exception:
+                        logger.warning("Nyx voice archive reconciliation unavailable")
+            elif self._can_write() and not self._turn_count and not _recording.paused():
                 from nexsandglass.runtime.orchestrator import get_orchestrator
                 orch = get_orchestrator()
                 for msg in (messages or [])[-5:]:
@@ -2035,7 +2091,7 @@ class NexSandglassProvider(MemoryProvider):
 
 # Hermes 调进来的每个入口都在这个 profile 的设置里运行（core/settings.py）。后台线程用 spawn_context_thread
 # 起，带着同一份上下文；Hermes 的预取 / 同步线程也是。
-_PROFILE_SCOPED = ("is_available", "unavailable_reason", "initialize", "system_prompt_block", "voice_prompt_block", "voice_recall_block", "prefetch", "context_trace",
+_PROFILE_SCOPED = ("is_available", "unavailable_reason", "initialize", "system_prompt_block", "voice_prompt_block", "voice_recall_block", "voice_archive_status", "prefetch", "context_trace",
                    "queue_prefetch", "recall_status", "on_turn_start", "sync_turn", "shutdown", "on_session_end",
                    "on_session_switch", "on_delegation", "get_tool_schemas", "handle_tool_call", "on_memory_write",
                    "on_pre_compress", "get_config_schema", "save_config", "backup_paths", "identity_signature")
@@ -2108,6 +2164,10 @@ def _in_profile_scope(fn):
                 # An obsolete initializer must not inherit that publication if
                 # it later acquires the lock and changes the bound store.
                 self._voice_recall_open = False
+                # Hermes may continue calling sync/end after a failed initialize.
+                # Select archive mode before any fallible profile work. Only a
+                # successfully published binding permits the worker to write.
+                self._voice_archive_active = kwargs.get("voice_archive_protocol") == self.voice_archive_protocol
             result = run()
             if fn.__name__ == "initialize":
                 with self._voice_guard:
