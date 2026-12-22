@@ -20,7 +20,7 @@ Nyx stores long-term memory locally for **one user**. It retrieves dated records
 >
 > Nyx can retrieve last week's note so the agent can tell you where you last left the key. Knowing whether it is still there takes a fresh observation.
 
-**[v7.35.0](https://github.com/sixgodgit/nyx/releases/tag/v7.35.0)** recognizes retried saves of the same voice turn. Call-end protection requires a compatible Conduit notifier. [Changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
+**[v7.36.0](https://github.com/sixgodgit/nyx/releases/tag/v7.36.0)** adds delivery checks for compatible Hermes requests and a cooldown for follow-up suggestions. Run `/nyx delivery` in a chat with Nyx commands enabled. [Changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
@@ -39,7 +39,7 @@ Nyx stores long-term memory locally for **one user**. It retrieves dated records
 
 **If your agent manages the host, give it this request.**
 
-> Install or upgrade Nyx to 7.35.0 for the active Hermes profile. Preview changes first. Preserve my memories, vault, data directory and permissions. Stop and explain any provider conflict, profile mismatch or failed safety check. Verify that Hermes loads Nyx and tell me if a restart is needed. Keep secrets, raw configuration and backups out of chat.
+> Install or upgrade Nyx to 7.36.0 for the active Hermes profile. Preview changes first. Preserve my memories, vault, data directory and permissions. Stop and explain any provider conflict, profile mismatch or failed safety check. Verify that Hermes loads Nyx and tell me if a restart is needed. Keep secrets, raw configuration and backups out of chat.
 
 **Run setup from a terminal**
 
@@ -50,13 +50,13 @@ Use the account and profile that run [Hermes](https://github.com/NousResearch/he
 - If isolation is required, add `--require-isolated` to both commands.
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.36.0' nyx setup --dry-run --json
 ```
 
 The command above only previews changes. Check that `ok` is `true` and review `actions` before applying the plan.
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx setup --apply --json
+uvx --from 'nyx-memory==7.36.0' nyx setup --apply --json
 ```
 
 Look for `ok=true` and `verified=true`. If `next_action` is `restart_hermes`, reopen your terminal session or run `hermes gateway restart` when convenient. Setup leaves your active session running.
@@ -164,7 +164,9 @@ Use `hermes nyx media` to register photos, recordings and video. Content analysi
 | An immediate follow-up | If the client queued one trusted result, Nyx can reread that source for a supported short follow-up in the same call. |
 | Correction, hang-up or reconnect | Nyx drops superseded revisions it knows about. The client checks the live connection, sharing permissions and latest transcript, and rotates the call ID on reconnect. |
 
-**When a call is saved** — With [notifier support](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) and a compatible Hermes memory manager, Nyx checks the saved call ID and turn index before recording. Retrying the same turn or reimporting its saved session skips an existing record, even after you forget it. A new saved call ID counts as a separate call. Updating Nyx alone leaves older call-end integrations unchanged.
+**When a call is saved** — With [notifier 0.318.0 or later](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) and a compatible Hermes memory manager, Nyx checks the saved call ID and turn index before recording. Retrying the same turn or reimporting its saved session skips an existing record, even after you forget it. A new saved call ID counts as a separate call. Updating Nyx alone leaves older call-end integrations unchanged.
+
+**Did the model use my memory?** In a compatible Hermes chat, `/nyx delivery` counts contexts generated, sent and confirmed in requests that received a response. Model use stays unknown until an independent assessment identifies the evidence used. GPT-Live can indicate queue acceptance on a later turn. The chat command cannot inspect a separate voice session. [What Nyx can verify](https://github.com/sixgodgit/nyx/blob/main/docs/host-context.md#trace-boundary)
 
 A [seven-turn replay](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-continuous-interaction.md) exercised Chinese and English follow-ups, reconnects and timeouts with Conduit's Swift coordinator, the notifier route and Nyx. **The send queue was simulated.** A voice model may start answering before recall finishes. Device latency and actual model use still need live-call testing.
 
@@ -200,6 +202,7 @@ Use `hermes memory setup` to configure the active profile. Hermes keeps Nyx sett
 | `semantic` | Select `auto`, `local`, `api` or `off` for embeddings. |
 | `context_tokens` | Estimated budget shared by the startup snapshot and current context. Set `0` to disable those automatic hooks. |
 | `response_language` · `lang` | Preferred answer language and terminal interface language, respectively. |
+| `followup_cooldown_hours` | Wait before suggesting the same event again after confirmed application. Default 24 hours, range 0–168. Set 0 to disable the cooldown. Manual lists include cooling events. |
 | `follow_ups` · `auto_purge` | Control follow-up context and automatic cleanup of expired records. |
 
 Standalone and MCP users can select a store with `NEXSANDBASE_HOME`. If setup reports `storage_conflict`, check whether that variable and the active profile’s `data_dir` point to different locations. Verify the intended store before retrying the preview. Leave both directories intact.
@@ -209,7 +212,7 @@ Standalone and MCP users can select a store with `NEXSANDBASE_HOME`. If setup re
 **If setup stops midway**, stop concurrent installers and profile edits. Keep `.nyx-installing` in place. On POSIX hosts with directory locking, preview recovery using the original profile, vault dependencies and isolation requirements.
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx recover --dry-run --json
+uvx --from 'nyx-memory==7.36.0' nyx recover --dry-run --json
 ```
 
 - With `risk=safe` and `ok=true`, review the actions and replace `--dry-run` with `--apply` if needed. An empty action list needs no further work.

@@ -65,25 +65,61 @@ platform enforces the memory route's 4000-character result limit before returnin
 so an oversized record cannot have its qualifier cut off by that route.
 Downstream app briefing limits are separate and remain outside Nyx's control.
 
-**Trace boundary**
+## Trace boundary
 
-`provider.context_trace(channel)` returns a detached diagnostic dictionary;
-without a channel it returns the latest trace per channel. It includes request,
-session, turn and revision identifiers, declared/used/reserved estimated tokens,
-omission counts, required omissions, stable reason codes, selected canonical
-evidence IDs and a SHA-256 hash of the generated text. It omits query text,
-memory payloads, raw retrieval traces, exceptions and credentials. A mismatched
-store returns no traces. Traces are in-memory diagnostics, not a durable audit
-ledger or proof of anonymity.
+`provider.context_trace(channel)` returns a detached copy of the latest trace.
+Omit the channel for a snapshot of all channels. To recheck a retained packet
+use `provider.context_trace(channel, request_id=rid)`. Traces include correlation
+IDs, budgets, omissions, reason codes, selected source IDs and a SHA-256 digest
+of the generated text. Treat IDs and digests as sensitive metadata. Diagnostics
+stay in process. There is no transcript or model response in the delivery log.
 
-Every adapter trace records `stage="generated"`, `sent=null`, `applied=null`.
-The Nyx provider cannot observe the host transport or model application.
-`hermes_retrieval` is the intermediate selection trace; `hermes_prefetch` is
-the final provider output after notice/transport accounting. Never count an
-intermediate candidate, an HTTP success or `provider="nyx"` as model usage.
-Session/turn IDs correlate work; they do not authorize a store. Revision defaults
-to zero because these hooks do not supply transcription revisions. Latest-turn
-scheduling and application acknowledgements remain M2 work.
+All traces start at `generated`. Only final evidence-bearing packets for
+`hermes_system`, `hermes_prefetch`, `conduit_voice` and `conduit_voice_recall`
+enter the delivery window. Intermediate `hermes_retrieval` and MCP traces have
+no delivery confirmation here. The window holds the latest 128 such packets
+per provider and clears on initialization, session transitions and shutdown.
+`provider.delivery_report()` returns counts. In a compatible active Hermes
+chat, enable `nyx-commands` and use `/nyx delivery` for that session's counts.
+An unavailable or ambiguous session cannot return another session's report.
+
+| Observation | Evidence required |
+| --- | --- |
+| `queued` | Explicit host confirmation or a matching GPT-Live previous revision from a different turn of the same call. This is a revision-level signal. A cache or reconnect may prevent correlation. |
+| `sent` | The trusted host confirms transport, or the Hermes request containing the complete block receives a matching response. A failed transport can be recorded as `failed`. |
+| `applied` | The host confirms inclusion in the actual request. Compatible Hermes hooks verify the complete block in the prepared request and wait for its response. A known rejection can be recorded as `rejected`. |
+| `model_used` | A separate assessment explicitly identifies selected evidence used in the response. An assessed empty list means no use. No assessment leaves the value unknown. |
+
+Update the Hermes entry file with the package and restart Hermes. On hosts
+with memory-provider hooks, Nyx compares hashes of whole system blocks and
+the latest user message's standard memory envelope. A pre-request event alone
+does not count. A subsequent response must match the profile, session, turn,
+request and start time. Every retry replaces the old match. Error callbacks
+discard pending matches. Truncated or transformed blocks may remain unknown.
+The hooks do not inspect the generated answer. Model-side truncation, attention
+and the effect on the answer cannot be inferred from a response callback.
+
+Trusted in-process adapters can report stages with
+`provider.confirm_context(channel, request_id, text_sha256=digest, stage=stage)`.
+Compute the digest over the exact UTF-8 block. Confirm `sent` before `applied`.
+For `stage="assessed"`, also pass `used_evidence_ids` as a list of unique
+selected IDs. Submit an assessment only when independent evidence is available.
+Duplicates and out-of-order transitions return false. A newer packet on the same
+channel supersedes the old one, with separate cursors for scoped voice calls.
+The confirmation window is 120 seconds from generation. Never expose this
+interface as a tool or derive confirmations from user text.
+
+A confirmed application can suppress the same dated follow-up in later startup
+suggestions across sessions in the same store. Only selected events still due
+are eligible. The default is 24 hours. Set `followup_cooldown_hours` in
+`nyx.json` or `NYX_FOLLOWUP_COOLDOWN_HOURS` to an integer from 0 to 168.
+Zero disables cooldown, invalid values use the default. The database stores
+only an event digest and application time. A busy store, paused recording or
+missing host confirmation may leave the suggestion eligible. Manual lists
+still show due events. A host may reuse prompts it already holds.
+
+See [the interaction scoring guide](interaction-eval.md) for missing data,
+evidence labels and evaluation denominators.
 
 **Conduit GPT-Live boundary verified on 2026-11-22**
 

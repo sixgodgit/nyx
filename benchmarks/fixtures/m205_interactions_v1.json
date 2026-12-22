@@ -1,0 +1,56 @@
+[
+  {
+    "note": "第 1 天。我把备用钥匙放在蓝抽屉。Where is the spare key?",
+    "trace": {"request_id": "t1", "evidence_ids": ["drawer"], "queued": true, "sent": true, "applied": true, "model_used": true, "used_evidence_ids": ["drawer"]},
+    "required_ids": ["drawer"], "relevant_ids": ["drawer"], "stale_ids": [],
+    "latency_ms": 130, "late": false, "asr_error": false, "followup_asked": false
+  },
+  {
+    "note": "Day 2. I moved it to the green cabinet. 钥匙现在在哪儿？ The reply used the old location.",
+    "trace": {"request_id": "t2", "evidence_ids": ["drawer", "cabinet"], "sent": true, "applied": true, "model_used": true, "used_evidence_ids": ["drawer"]},
+    "required_ids": ["cabinet"], "relevant_ids": ["cabinet"], "stale_ids": ["drawer"],
+    "latency_ms": 830, "late": true, "asr_error": false, "followup_asked": false
+  },
+  {
+    "note": "第 3 天。钥匙还在绿色柜子里吗？只收到入队回执。",
+    "trace": {"request_id": "t3", "evidence_ids": ["cabinet"], "queued": true},
+    "required_ids": ["cabinet"], "relevant_ids": ["cabinet"], "stale_ids": ["drawer"],
+    "asr_error": false
+  },
+  {
+    "note": "Day 4. Where did I put the key? Speech recognizer heard 'tea'. The client dropped the turn.",
+    "trace": {"request_id": "t4", "evidence_ids": ["tea"], "queued": false, "sent": false, "applied": false},
+    "required_ids": ["cabinet"], "relevant_ids": ["cabinet"], "stale_ids": ["drawer"],
+    "asr_error": true, "followup_asked": false
+  },
+  {
+    "note": "Day 5. Interview 明天几点？ The answer was never assessed.",
+    "trace": {"request_id": "t5", "evidence_ids": ["interview"], "sent": true, "applied": true},
+    "required_ids": ["interview"], "relevant_ids": ["interview"], "stale_ids": [],
+    "latency_ms": 210, "late": false, "followup_asked": false
+  },
+  {
+    "note": "第 6 天。面试怎么样？用户接受了这次跟进。",
+    "trace": {"request_id": "t6", "evidence_ids": ["interview"], "sent": true, "applied": true, "model_used": true, "used_evidence_ids": ["interview"]},
+    "required_ids": [], "relevant_ids": ["interview"], "stale_ids": [],
+    "latency_ms": 300, "late": false, "followup_asked": true, "disruptive": false
+  },
+  {
+    "note": "Day 6. The same interview follow-up was repeated during an unrelated task.",
+    "trace": {"request_id": "t7", "evidence_ids": ["interview"], "sent": true, "applied": true, "model_used": true, "used_evidence_ids": ["interview"]},
+    "required_ids": [], "relevant_ids": [], "stale_ids": [],
+    "followup_asked": true, "disruptive": true
+  },
+  {
+    "note": "第 7 天。明天的复查取消了。No reminder was applied.",
+    "trace": {"request_id": "t8", "evidence_ids": [], "sent": false, "applied": false},
+    "required_ids": [], "relevant_ids": [], "stale_ids": ["appointment"],
+    "followup_asked": false
+  },
+  {
+    "note": "Day 8. The canceled appointment reached the host, but the reply used none of the supplied evidence.",
+    "trace": {"request_id": "t9", "evidence_ids": ["appointment"], "sent": true, "applied": true, "model_used": false, "used_evidence_ids": []},
+    "required_ids": [], "relevant_ids": [], "stale_ids": ["appointment"],
+    "latency_ms": 420, "late": false, "followup_asked": false
+  }
+]

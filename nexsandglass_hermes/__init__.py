@@ -106,7 +106,10 @@ def register(ctx) -> None:
     """Hermes 插件入口：``ctx.register_memory_provider(provider)``。"""
     apply_data_dir()
     from nexsandglass.core.memory_provider import NexSandglassProvider
-    ctx.register_memory_provider(NexSandglassProvider())
+    provider = NexSandglassProvider()
+    ctx.register_memory_provider(provider)
+    if callable(getattr(provider, "register_delivery_hooks", None)):
+        provider.register_delivery_hooks(ctx)
 
 
 __all__ = ["register", "load_config", "save_config", "resolve_data_dir", "apply_data_dir",

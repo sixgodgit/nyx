@@ -87,7 +87,7 @@ try:
 except ImportError:
     def tool_error(msg): return json.dumps({"error": msg}, ensure_ascii=False)
 
-from nexsandglass.core import settings as _settings, voice_archive
+from nexsandglass.core import settings as _settings, voice_archive, context_delivery
 from nexsandglass.core.lang import t as _t
 
 logger = logging.getLogger(__name__)
@@ -137,6 +137,7 @@ class _VoiceCursor(NamedTuple):
     turn: _VoiceTurn
     focus_id: str | None
     expires: float
+    request_id: str | None = None
 
 
 class _VoiceRead(NamedTuple):
@@ -475,8 +476,12 @@ class NexSandglassProvider(MemoryProvider):
         self._turn_count = 0
         self._reset_context_state()
 
-    def _reset_context_state(self):
+    def _clear_deliveries(self):
         self._context_traces = {}
+        self._deliveries = context_delivery.DeliveryWindow()
+
+    def _reset_context_state(self):
+        self._clear_deliveries()
         self._system_reserved_tokens = 0
         self._voice_reserved_tokens = 0
         self._system_required_missing = False
@@ -576,6 +581,8 @@ class NexSandglassProvider(MemoryProvider):
         env = {e: str(cfg[k]) for k, e in _PROFILE_SETTINGS if cfg.get(k)}
         if cfg.get("context_tokens") is not None:
             env["NYX_CONTEXT_TOKENS"] = str(cfg["context_tokens"])
+        if cfg.get("followup_cooldown_hours") is not None:
+            env["NYX_FOLLOWUP_COOLDOWN_HOURS"] = str(cfg["followup_cooldown_hours"])
         env["NYX_VIA_HERMES"] = "1"
         return env
 
@@ -628,6 +635,9 @@ class NexSandglassProvider(MemoryProvider):
             self._platform = str(kwargs.get("platform") or "")
             self._load_settings()
             self._bind_store_context()
+            nh = _hermes_cfg()
+            home = nh.hermes_home(self._hermes_home) if nh else self._hermes_home
+            self._delivery_home = os.path.realpath(home) if home else None
             from nexsandglass.core.store_context import scope
             with scope(self._store_context):
                 self._initialize_once()
@@ -697,15 +707,65 @@ class NexSandglassProvider(MemoryProvider):
         traces = dict(getattr(self, "_context_traces", {}))
         traces[packet.channel] = trace
         self._context_traces = traces
+        if not hasattr(self, "_deliveries"):
+            self._deliveries = context_delivery.DeliveryWindow()
+        return self._deliveries.remember(packet, trace)
 
-    def context_trace(self, channel: str = "") -> dict:
-        """Content-free generation diagnostics; sent/applied remain unknown."""
-        if self.unavailable_reason():
+    def context_trace(self, channel: str = "", *, request_id: str = "") -> dict:
+        """Latest diagnostics or one retained request. Unobserved stages are unknown."""
+        if self.unavailable_reason() or not hasattr(self, "_deliveries"):
             return {}
-        traces = getattr(self, "_context_traces", {})
+        if request_id:
+            item = self._deliveries.lookup(channel, request_id)
+            return item.export() if item else {}
+        traces = self._context_traces
         if channel:
-            return traces[channel].to_dict() if channel in traces else {}
-        return {name: trace.to_dict() for name, trace in traces.items()}
+            return self._deliveries.describe(traces[channel]) if channel in traces else {}
+        return {name: self._deliveries.describe(trace) for name, trace in traces.items()}
+
+    def delivery_report(self, channel: str = "") -> dict:
+        """Counts only, over at most 128 recent final contexts with evidence."""
+        if self.unavailable_reason() or not hasattr(self, "_deliveries"):
+            return {}
+        return self._deliveries.report(channel)
+
+    def confirm_context(self, channel: str, request_id: str, *, text_sha256: str,
+                        stage: str, used_evidence_ids=None) -> bool:
+        """In-process trusted host confirmation. Never accept these from a model tool."""
+        if (not all(type(v) is str for v in (channel, request_id, text_sha256, stage))
+                or not self._voice_recall_open or self.unavailable_reason()):
+            return False
+        item = self._deliveries.lookup(channel, request_id)
+        if (not item or text_sha256 != item.trace.text_sha256
+                or time.monotonic() - item.created >= context_delivery.MAX_AGE):
+            return False
+        trace = item.trace
+        if channel == "conduit_voice_recall" and trace.revision:
+            with self._voice_guard:
+                call = trace.session_id.removeprefix("conduit-voice:")
+                cursor = self._voice_cursors.get(call)
+                if (self._voice_transitions or not cursor or cursor.request_id != request_id
+                        or cursor.expires <= time.monotonic()):
+                    return False
+                return item.advance(stage, used_evidence_ids)
+        if self._context_traces.get(channel) is not trace:
+            return False
+        if channel == "hermes_prefetch" and trace.turn_id != str(self._turn_no):
+            return False
+        if not item.advance(stage, used_evidence_ids):
+            return False
+        if stage == "applied" and item.followups and self._can_write():
+            try:
+                from nexsandglass.core import followups
+                if not _recording.paused():
+                    followups.record_applied(item.followups)
+            except Exception:
+                logger.warning("Nyx follow-up cooldown unavailable")
+        return True
+
+    def register_delivery_hooks(self, ctx):
+        from nexsandglass_hermes.delivery import register
+        register(ctx, self)
 
     def _personal_context(self, *, voice=False, deadline=None):
         from nexsandglass.runtime.host_context import personal_sections
@@ -1258,8 +1318,16 @@ class NexSandglassProvider(MemoryProvider):
                 focus = None
                 if not followup and len(packet.evidence) == 1 and packet.evidence[0].trust_signal == "trusted":
                     focus = packet.evidence[0].source_mem_id
-                self._voice_cursors[turn.call_id] = _VoiceCursor(turn, focus, time.monotonic() + 120)
-            self._remember_context(packet, trace)
+                if (prior and prior.request_id and prior.turn.turn_id != turn.turn_id
+                        and prior.turn.revision == turn.previous_revision and prior.expires > time.monotonic()):
+                    # Client reports queue acceptance for the earlier revision.
+                    # Neither transport nor provider application is attested.
+                    earlier = self._deliveries.lookup(packet.channel, prior.request_id)
+                    if earlier:
+                        earlier.advance("queued")
+            request_id = self._remember_context(packet, trace)
+            if turn is not None:
+                self._voice_cursors[turn.call_id] = _VoiceCursor(turn, focus, time.monotonic() + 120, request_id)
             return packet.text
 
     def _render_voice_focus(self, request, focus_id, reserved, cap):
@@ -1291,6 +1359,9 @@ class NexSandglassProvider(MemoryProvider):
         if int(turn_number or 0) != self._turn_no + 1:
             self._turn_focus = None
         self._working_turn_session = self._session_id
+        if hasattr(self, "_deliveries"):
+            self._deliveries.attempt = None
+            self._context_traces.pop("hermes_prefetch", None)
         self._turn_no = int(turn_number or 0)
         self._turn_message = message if isinstance(message, str) else ""
         scope = (self._session_id, self._turn_no)
@@ -1464,6 +1535,7 @@ class NexSandglassProvider(MemoryProvider):
         self._turn_focus = None
         self._working_turn_session = None
         self._voice_recall_open = False
+        self._clear_deliveries()
         logger.info("NexSandglass MemoryProvider shutdown")
 
     # ═══════ fact_store / fact_feedback ═══════
@@ -1833,7 +1905,7 @@ class NexSandglassProvider(MemoryProvider):
         elif self._session_id != (new_session_id or "") or rewound:
             # Branch/resume/compression can retain an already returned prompt.
             # Keep its reservation, but don't expose traces from the old turn.
-            self._context_traces = {}
+            self._clear_deliveries()
         self._session_id = new_session_id or ""
         if reset:
             self._turn_author = None
@@ -2035,6 +2107,9 @@ class NexSandglassProvider(MemoryProvider):
                                "/nyx follow-ups off also turns it off.",
                                "待跟进：每个对话开始时，让模型看到你说过的、两天内要发生的事，以及十天内已经发生、但还没说结果的事"
                                "（面试、复查、出差），它可以祝你顺利或者问一句结果。也可以在对话里用 /nyx follow-ups off 关掉。")},
+            {"key": "followup_cooldown_hours", "type": "text", "default": "24",
+             "description": _t("Hours to wait before suggesting the same event again after confirmed context application (0 to 168, 0 disables the cooldown).",
+                               "确认上下文已应用后，同一事项再次进入主动提示前的等待小时数。可设 0 到 168，0 关闭冷却。")},
             {"key": "locale", "type": "text", "default": "",
              "description": _t("Date convention for new observations (for example en-US or en-GB). Ambiguous dates stay unresolved without a supported convention.",
                                "新记忆的日期格式，例如 en-US 或 en-GB；缺少明确格式时保留日期歧义。")},
@@ -2091,7 +2166,7 @@ class NexSandglassProvider(MemoryProvider):
 
 # Hermes 调进来的每个入口都在这个 profile 的设置里运行（core/settings.py）。后台线程用 spawn_context_thread
 # 起，带着同一份上下文；Hermes 的预取 / 同步线程也是。
-_PROFILE_SCOPED = ("is_available", "unavailable_reason", "initialize", "system_prompt_block", "voice_prompt_block", "voice_recall_block", "voice_archive_status", "prefetch", "context_trace",
+_PROFILE_SCOPED = ("is_available", "unavailable_reason", "initialize", "system_prompt_block", "voice_prompt_block", "voice_recall_block", "voice_archive_status", "prefetch", "context_trace", "confirm_context", "delivery_report",
                    "queue_prefetch", "recall_status", "on_turn_start", "sync_turn", "shutdown", "on_session_end",
                    "on_session_switch", "on_delegation", "get_tool_schemas", "handle_tool_call", "on_memory_write",
                    "on_pre_compress", "get_config_schema", "save_config", "backup_paths", "identity_signature")
@@ -2153,7 +2228,7 @@ def _in_profile_scope(fn):
                 self._voice_cursors = {}
             try:
                 with lock:
-                    getattr(self, "_context_traces", {}).pop("conduit_voice_recall", None)
+                    self._clear_deliveries()
                     return run()
             finally:
                 with self._voice_guard:
@@ -2164,6 +2239,7 @@ def _in_profile_scope(fn):
                 # An obsolete initializer must not inherit that publication if
                 # it later acquires the lock and changes the bound store.
                 self._voice_recall_open = False
+                self._clear_deliveries()
                 # Hermes may continue calling sync/end after a failed initialize.
                 # Select archive mode before any fallible profile work. Only a
                 # successfully published binding permits the worker to write.
@@ -2187,3 +2263,4 @@ def register(ctx) -> None:
     """Hermes 插件加载入口——注册 Provider。新部署用 nexsandglass_hermes（先定数据目录再 import）。"""
     provider = NexSandglassProvider()
     ctx.register_memory_provider(provider)
+    provider.register_delivery_hooks(ctx)

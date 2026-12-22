@@ -30,4 +30,7 @@ def register(ctx):
     # 这一行必须写在这个文件里：新版 Hermes 解析插件目录的语法树、找 register_memory_provider(...) 调用来认记忆插件
     # （plugins/memory/__init__.py 的 _defines_memory_provider），注释和文档里的字不算。认不出时
     # `hermes plugins install --enable` 只把它当普通插件启用，不设 memory.provider（v7.15.2 实测）
-    ctx.register_memory_provider(NexSandglassProvider())
+    provider = NexSandglassProvider()
+    ctx.register_memory_provider(provider)
+    if callable(getattr(provider, "register_delivery_hooks", None)):
+        provider.register_delivery_hooks(ctx)

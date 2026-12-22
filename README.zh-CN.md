@@ -20,7 +20,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 >
 > Nyx 可以找回上周那条记录，供 Agent 说明你上次放钥匙的位置。钥匙现在是否还在那里，需要新的观察才能确认。
 
-**[v7.35.0](https://github.com/sixgodgit/nyx/releases/tag/v7.35.0)** 支持识别重复保存的语音片段。通话结束时自动去重需要兼容的 Conduit notifier。[查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
+**[v7.36.0](https://github.com/sixgodgit/nyx/releases/tag/v7.36.0)** 新增 Hermes 请求回执和待跟进事项冷却。启用 Nyx 命令后，输入 `/nyx delivery` 可查看当前聊天的送达情况。[查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
@@ -39,7 +39,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 
 **可以直接把这段话发给负责安装的 Agent。**
 
-> 请为当前 Hermes 档案安装或升级 Nyx 到 7.35.0。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
+> 请为当前 Hermes 档案安装或升级 Nyx 到 7.36.0。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
 
 **在终端运行安装器**
 
@@ -50,13 +50,13 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 - 要求独立保险箱时，预览和应用都加 `--require-isolated`。
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.36.0' nyx setup --dry-run --json
 ```
 
 上面的命令只预览变更。确认 `ok` 为 `true` 且 `actions` 符合预期后，再应用。
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx setup --apply --json
+uvx --from 'nyx-memory==7.36.0' nyx setup --apply --json
 ```
 
 看到 `ok=true` 和 `verified=true` 表示宿主核验通过。如果 `next_action` 为 `restart_hermes`，请重开终端会话，或在方便时执行 `hermes gateway restart`。安装器不会中断当前会话。
@@ -164,7 +164,9 @@ with StoreContext("./nyx-data").bind():
 | 紧接着追问 | 若客户端已将上一轮唯一的可信结果放入发送队列，Nyx 可为支持的简短追问重新读取同一来源。 |
 | 改口、挂断或重连 | Nyx 淘汰已知的过时修订。客户端负责检查当前连接、共享权限和最新转写，重连后更换通话 ID。 |
 
-**保存通话时**，配合[支持回执的 notifier](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) 和兼容的 Hermes 记忆管理器，Nyx 会先核对保存时的通话编号和片段序号。同一片段重试或从会话历史再次导入，都会跳过已写入的记忆，已遗忘的内容也不会因此恢复。换了保存编号会视为另一通电话。只升级 Nyx 时，旧插件的通话结束流程保持原样。
+**保存通话时**，配合[notifier 0.318.0 或更新版本](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) 和兼容的 Hermes 记忆管理器，Nyx 会先核对保存时的通话编号和片段序号。同一片段重试或从会话历史再次导入，都会跳过已写入的记忆，已遗忘的内容也不会因此恢复。换了保存编号会视为另一通电话。只升级 Nyx 时，旧插件的通话结束流程保持原样。
+
+**模型用上了记忆吗？** 在兼容的 Hermes 聊天中，`/nyx delivery` 分别统计生成、确认发送和确认应用的次数。应用表示包含完整记忆块的请求收到了响应。模型是否采用仍需独立评审，缺少评审时显示未知。GPT-Live 可在下一轮报告上一轮已入队，当前聊天的命令无法查看独立语音通话。[评测方法](https://github.com/sixgodgit/nyx/blob/main/docs/interaction-eval.md)
 
 [七轮回放](https://github.com/sixgodgit/nyx/blob/main/docs/plans/m2-continuous-interaction.md)已用 Conduit 的 Swift 协调器、notifier 接口和 Nyx 验证中英追问、重连与超时。**发送队列是模拟的**。语音模型可能在检索返回前开始回答，真机延迟与模型实际采用率仍待测量。
 
@@ -200,6 +202,7 @@ with StoreContext("./nyx-data").bind():
 | `semantic` | `auto`、`local`、`api` 或 `off`，选择嵌入后端。 |
 | `context_tokens` | 开场快照和当前上下文共用的估算预算，`0` 关闭相关自动上下文钩子。 |
 | `response_language` · `lang` | 分别设置首选回答语言和终端界面语言。 |
+| `followup_cooldown_hours` | 同一事项在确认应用后默认等待 24 小时再主动提示。可设 0 至 168 小时，0 关闭冷却。手动列表仍可查看冷却中的事项。 |
 | `follow_ups` · `auto_purge` | 分别控制待跟进和过期记忆清理。 |
 
 独立运行和 MCP 可用 `NEXSANDBASE_HOME` 指定存储目录。如果安装器报告 `storage_conflict`，请检查这个环境变量和当前档案的 `data_dir` 是否指向不同位置。核对数据所在目录后再预览，无需删除或搬动记录。
@@ -209,7 +212,7 @@ with StoreContext("./nyx-data").bind():
 **安装中断时**，先停止并发安装和配置编辑，保留 `.nyx-installing`。在支持目录锁的 POSIX 系统上，用原档案、相同的保险箱依赖和隔离要求预览恢复。
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx recover --dry-run --json
+uvx --from 'nyx-memory==7.36.0' nyx recover --dry-run --json
 ```
 
 - `risk=safe` 且 `ok=true` 时，按计划用 `--apply` 替换 `--dry-run`。若没有待处理动作，无需重复执行。

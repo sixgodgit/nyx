@@ -5,6 +5,13 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.36.0 (2026-12-22) — Check memory delivery and space out follow-ups
+
+- Compatible Hermes hooks match complete Nyx context blocks in a request with the corresponding response. Use `/nyx delivery` with Nyx commands enabled to view counts in the active chat. Update the Hermes plugin entry as well as the Python package and restart Hermes to enable the hooks.
+- GPT-Live's previous revision can confirm queue acceptance for a turn. Transport, application and actual model use remain unknown without further evidence. A local evaluator scores independently labeled turns without exporting transcripts.
+- Confirmed application starts a 24-hour cooldown for selected follow-up events. Set `followup_cooldown_hours` in nyx.json from 0 to 168, with 0 disabling the cooldown. Previewing a prompt or listing events manually leaves the cooldown unchanged.
+- The [Conduit notifier change](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) needed for 7.35.0 call-end deduplication shipped in notifier 0.318.0.
+
 ### v7.35.0 (2026-12-20) — Recognize retries of saved voice turns
 
 - With a [compatible Conduit notifier](https://github.com/kaishi00/hermes-conduit-notifier/pull/1819) and Hermes memory manager, Nyx reserves each saved fragment before vault capture and recording. A replay with the same saved call ID and index skips completed, filtered or forgotten fragments. Live transcript revisions stay on the read path.

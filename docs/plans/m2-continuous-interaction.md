@@ -98,3 +98,19 @@ HERMES_AGENT_SRC=/path/to/hermes-agent \
 CONDUIT_NOTIFIER_SRC=/path/to/hermes-conduit-notifier \
 python tests/integration/voice_archive_check.py --json /tmp/nyx-voice-archive.json
 ```
+
+**M2-05 请求回执与跟进冷却**
+
+7.36.0 在兼容的 Hermes 上注册请求前、响应后及错误回调。完整的系统块或本轮记忆块必须匹配同一档案和会话的请求，收到对应响应后才能记录已应用。重试会替换旧匹配。记忆块被截断、会话归属不明确或回调缺失时，保留未知。GPT-Live 的上一修订号最多确认上一轮已入队。模型实际采用的证据仍需单独评审。
+
+- 启用 `nyx-commands` 后用 `/nyx delivery` 查看当前聊天的计数。每个提供方最多保留 128 个带证据的最终上下文，确认窗口为生成后 120 秒。只在进程内保留诊断，切换会话或重新初始化时清空。详见[回执接口](../host-context.md#trace-boundary)。
+- 仅对已确认应用且仍然有效的待跟进事件开始冷却。事件摘要绑定类别、主体、已识别的名称和日期区间。同一来源里的不同事项可以独立冷却，共用一句原文的事项会一起隐藏。无法区分的同类同日事件可能合并。沿用现有偏好开关，不主动发送通知。默认 24 小时，可用 `followup_cooldown_hours` 调整为 0 至 168 的整数，0 表示关闭冷却。
+- 老宿主及仅升级 Python 包的旧目录入口可能没有回调。回执缺失、暂停记录或存储繁忙时不会为这次应用写入冷却时间。冷却只影响之后生成的主动提示，无法撤回宿主缓存的旧内容。手动查看、开场预览或预算排除均不触发冷却。
+- [离线评测](../interaction-eval.md)分别计算事实可见率、回答采用、过期事实、无关注入、迟到、跟进打扰、转写错误和延迟，并报告缺失观测。内置样例用于验证评分口径，不代表真实语音或模型表现。
+
+复测真实 Hermes 代码的事件分发和离线评分可使用以下命令。第一条在临时档案中模拟请求与响应，第二条使用预先标注的合成样例。
+
+```bash
+HERMES_AGENT_SRC=/path/to/hermes-agent python tests/integration/host_delivery_check.py --json /tmp/nyx-host-delivery.json
+python benchmarks/interaction_eval.py --json /tmp/nyx-interaction.json
+```

@@ -39,7 +39,7 @@ NAME = "nyx"
 _SHIM_MARK = "entry file written by nexsandglass_hermes"
 _SHIM_MARKS = (_SHIM_MARK, "nexsandglass_hermes 安装的入口文件")      # v7.16.0 之前写的入口文件
 
-SHIM = '''"""Nyx — Hermes memory provider entry ({mark}, v{version})
+_SHIM_PREFIX = '''"""Nyx — Hermes memory provider entry ({mark}, v{version})
 
 This Hermes finds memory providers by directory ($HERMES_HOME/plugins/<name>/), not by pip entry points, so this
 file only forwards: the real code is the pip-installed nyx-memory, and this file does not change when it is upgraded.
@@ -66,7 +66,13 @@ def register(ctx):
     from nexsandglass.core.memory_provider import NexSandglassProvider
     # The call has to be in this file: newer Hermes recognises memory providers by a register_memory_provider(...)
     # call in the syntax tree; words in comments do not count
-    ctx.register_memory_provider(NexSandglassProvider())
+'''
+# Preserve exact entry matching for profiles and backups written before delivery hooks.
+_LEGACY_SHIM = _SHIM_PREFIX + '    ctx.register_memory_provider(NexSandglassProvider())\n'
+SHIM = _SHIM_PREFIX + '''    provider = NexSandglassProvider()
+    ctx.register_memory_provider(provider)
+    if callable(getattr(provider, "register_delivery_hooks", None)):
+        provider.register_delivery_hooks(ctx)
 '''
 
 CLI_SHIM = '''"""hermes nyx … — Nyx's command line (vault / doctor / scrub / repair / import / search / show / forget / restore / edit / status).

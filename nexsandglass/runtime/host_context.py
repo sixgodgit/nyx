@@ -165,11 +165,13 @@ def personal_sections(*, voice: bool = False, deadline: float | None = None, sou
             followups.refresh(max_rows=followups.BATCH, wait=False)
         else:
             followups.refresh_ready(deadline=deadline)
-        due = followups.due()
+        due = followups.due(proactive=True)
         entries = []
         for i, (item, line) in enumerate(zip(due, followups.lines(due))):
             ref = source_reference(item["mem_id"], "followups")
             if ref is not None:
+                # Distinct dates can share one source. Only admitted events cool down.
+                ref = replace(ref, memory_id="followup:" + item["event_key"])
                 entries.append(ContextItem(str(i), line.removeprefix("- "), evidence=(ref,)))
         if entries:
             sections.append(ContextSection("followups", followups.HEADER, tuple(entries), priority=70,

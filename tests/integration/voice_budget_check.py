@@ -7,6 +7,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,10 +22,22 @@ def replay_coordinator(root, client, route):
     app = Path(os.environ["CONDUIT_APP_SRC"])
     src = app / "Conduit/Voice/GPTLive"
     exe = root / "voice-replay"
-    subprocess.run(["swiftc", "-swift-version", "6", "-parse-as-library", "-module-cache-path",
-                    str(root / "modules"), str(src / "GPTLiveProtocol.swift"),
-                    str(src / "GPTLiveMemoryCoordinator.swift"), str(Path(__file__).with_name("voice_coordinator.swift")),
-                    "-o", str(exe)], check=True, timeout=60)
+    protocol = src / "GPTLiveProtocol.swift"
+    sources = [protocol, src / "GPTLiveMemoryCoordinator.swift", Path(__file__).with_name("voice_coordinator.swift")]
+    if "LiveDelegationAdmission.tailWindow" in protocol.read_text(encoding="utf-8"):
+        # Newer encoders share a constant with the Apple-only delegation
+        # stack. Import just its literal declaration for this Linux replay.
+        # Neither the coordinator nor its wire encoder is rewritten.
+        shared = app / "Shared/WatchVoice/WatchBridgeDelegation.swift"
+        admission = shared.read_text(encoding="utf-8").split("struct LiveDelegationAdmission {", 1)[1].split("\n}", 1)[0]
+        declaration = re.search(r"(?m)^ +static let tailWindow: TimeInterval = \d+(?:\.\d+)? *$", admission)
+        assert declaration, "Conduit changed the delegation time window declaration"
+        support = root / "DelegationWindow.swift"
+        support.write_text("import Foundation\nenum LiveDelegationAdmission {\n" + declaration[0] + "\n}\n", encoding="utf-8")
+        sources.append(support)
+    build = subprocess.run(["swiftc", "-swift-version", "6", "-parse-as-library", "-module-cache-path",
+                            root / "modules", *sources, "-o", exe], capture_output=True, text=True, timeout=60)
+    assert build.returncode == 0, build.stderr[:2000]
     turns = []
     with subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           text=True, encoding="utf-8") as replay:
@@ -168,8 +181,15 @@ def run(root):
                     assert response.status_code == 200, response.text
                     return response.json()["results"]
                 checks["scoped_first_turn"] = quote in result(turn_read(call, 1, "我对花生过敏吗？"))
+                first_request_id = provider.context_trace("conduit_voice_recall")["request_id"]
                 checks["other_call_cannot_resume"] = not result(turn_read(other_call, 2, "What was that again?", 1))
+                before = provider.context_trace("conduit_voice_recall", request_id=first_request_id)
                 checks["whole_scoped_followup"] = quote in result(turn_read(call, 2, "What was that again?", 1))
+                after = provider.context_trace("conduit_voice_recall", request_id=first_request_id)
+                checks["previous_revision_only_confirms_queue"] = (
+                    before["queued"] is None and after["queued"] is True
+                    and after["request_id"] == first_request_id and after["revision"] == 1
+                    and all(after[key] is None for key in ("sent", "applied", "model_used")))
                 checks["late_revision_discarded"] = not result(turn_read(call, 1, query))
                 checks["next_explicit_turn"] = quote in result(turn_read(call, 3, query))
                 checks["unqueued_result_not_reused"] = not result(turn_read(call, 4, "What was that again?"))

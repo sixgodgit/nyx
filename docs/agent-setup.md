@@ -11,13 +11,13 @@
 用运行 Hermes 的账号、环境和目标档案操作。确保没有其他安装、升级、配置编辑或重启正在进行。先运行预览，确认目标版本及变更在授权范围内，再应用同一版本。
 
 ```bash
-uvx --from 'nyx-memory==7.35.0' nyx setup --dry-run --json
-uvx --from 'nyx-memory==7.35.0' nyx setup --apply --json
+uvx --from 'nyx-memory==7.36.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.36.0' nyx setup --apply --json
 ```
 
 - 已在独立环境装好目标版本时可直接运行 `nyx setup` 或 `python -m nexsandglass setup`。默认预览。`--auto` 和 `--apply` 等效，均重新制定并检查计划。后续升级使用目标发行版的安装器。
 - 档案依次取绝对路径 `--hermes-home`、`HERMES_HOME`、平台默认目录。默认目录存在非默认的 `active_profile` 时必须指定目标。请使用标准 `hermes` 启动器，避免自行强制重定向档案的别名和脚本。
-- 已启用本地加密时，预检环境也需具备对应依赖。按现有后端选用 `nyx-memory[vault]==7.35.0` 或 `nyx-memory[vault-keyring]==7.35.0`。如有独立服务要求，两条命令都加 `--require-isolated`。检测到服务配置时自动严格核验。旧宿主无法核验隔离时会停止。
+- 已启用本地加密时，预检环境也需具备对应依赖。按现有后端选用 `nyx-memory[vault]==7.36.0` 或 `nyx-memory[vault-keyring]==7.36.0`。如有独立服务要求，两条命令都加 `--require-isolated`。检测到服务配置时自动严格核验。旧宿主无法核验隔离时会停止。
 - 新版 Hermes 需要 Git 和支持 `--ref`、`--yes-deps` 的插件安装器。安装时从官方仓库解析发行标签，使用完整提交号，交由 Hermes 管理依赖。预览不下载插件。已有标准版和向量版分别保留对应入口。新装默认标准版。安装器记录自己设置的版本固定信息，后续通过相同入口升级。
 - 老版 Hermes 使用原安装器在宿主 Python 安装目标包，并在暂存目录生成插件入口。既有手动安装流程仍然可用。无法识别的宿主和自定义安装应先检查，不能自动回退到强制覆盖。
 

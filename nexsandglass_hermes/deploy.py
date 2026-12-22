@@ -19,6 +19,9 @@ _REPO = "https://github.com/sixgodgit/nyx.git"
 _ENTRIES = {
     "313b1ca2d34fb89b37eb4b409a29999c7f58c13104cee8f617894a4b0afd94a7": "standard",
     "fa6150c86befde8950ecb6a5ed5057cefa2aa0a8a1c4fd3bdc8acc757246ae27": "vector",
+    # Entries with optional Hermes delivery hooks.
+    "40569a940e3f2884b0fbd562d5ae52e4619ddf69ff5f237ad65bb8ce859efe9c": "standard",
+    "4803eccf84be45bd8481e91945013c7507fdd810ab1fd9f4a056bb407f346568": "vector",
 }
 _MANIFESTS = {
     "standard": "3d8a10a913e4863601cbc690b8b51199f621b3178999991e0d180d986f5d3b04",
@@ -70,7 +73,8 @@ def _plugin(path):
     entry = (path / "__init__.py").read_text(encoding="utf-8")
     cli = (path / "cli.py").read_text(encoding="utf-8")
     _check(cli == install.CLI_SHIM, "custom_plugin")
-    if entry == install.SHIM.format(mark=install._SHIM_MARK, version=version):
+    if any(entry == template.format(mark=install._SHIM_MARK, version=version)
+           for template in (install.SHIM, install._LEGACY_SHIM)):
         _check(manifest == install.PLUGIN_YAML.format(name="nyx", version=version), "custom_plugin")
         return "shim", version
     kind = _ENTRIES.get(hashlib.sha256(entry.encode()).hexdigest())

@@ -247,15 +247,16 @@ def test_config_roundtrip_backup_and_identity(tmp_path, monkeypatch):
                     "vault", "vault_reveal", "vault_kinds",                     # v7.15.0
                     "l3_llm",                                                   # v7.15.2
                     "auto_purge",                                               # v7.22.0
-                    "follow_ups",                                               # v7.23.0
+                    "follow_ups", "followup_cooldown_hours",
                     "lang", "locale", "timezone", "response_language"}  # Optional LANG-05 presentation
     for f in p.get_config_schema():
         assert f["type"] in ("text", "integer", "number", "boolean")
 
-    p.save_config({"owner_ids": "tg:42, alice", "prefetch_tokens": 300, "junk": 1,
+    p.save_config({"owner_ids": "tg:42, alice", "prefetch_tokens": 300, "followup_cooldown_hours": 0, "junk": 1,
                    "embedding_api_key": "sk-must-not-land-in-json"}, str(hh))
     cfg = json.load(open(hh / "nyx.json", encoding="utf-8"))
-    assert cfg == {"prefetch_tokens": 300}
+    assert cfg == {"prefetch_tokens": 300, "followup_cooldown_hours": 0}
+    assert p._env_from(cfg)["NYX_FOLLOWUP_COOLDOWN_HOURS"] == "0"
     nh.save_config({"owner_ids": "tg:42, alice"}, str(hh))
     assert p.identity_signature() == {"nyx.owner_ids": ["alice", "tg:42"]}
 

@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import calendar
+import hashlib
 import json
 import logging
 import os
@@ -42,6 +43,8 @@ RULES_VERSION = "2"
 UPCOMING_DAYS = 2              # 今天到后天
 AWAITING_DAYS = 10             # 事情过去 10 天以内还没提过的才问
 MAX_SHOWN = 3
+DEFAULT_COOLDOWN_HOURS = 24
+MAX_COOLDOWN_HOURS = 168
 MAX_AHEAD_DAYS = 120           # 更远的计划不收（「明年」「年底」本来也认不出）
 LINE_CHARS = 160
 _MAX_LEN = 1500                # 更长的是贴进来的文档 / 代码 / 日志
@@ -678,10 +681,99 @@ def _mentions(text: str, kinds: tuple, tokens: set, when: datetime) -> str:
     return best
 
 
-def due(now: Optional[datetime] = None, conn: Optional[sqlite3.Connection] = None) -> list:
-    """现在该列的待跟进，排好序、最多 MAX_SHOWN 件：
-    [{state: upcoming|awaiting, start, end, said, text, mem_id, kinds}]"""
+def _cooldown_hours() -> int:
+    from nexsandglass.core import settings
+    value = settings.get("NYX_FOLLOWUP_COOLDOWN_HOURS").strip()
+    if re.fullmatch(r"[0-9]{1,3}", value) and int(value) <= MAX_COOLDOWN_HOURS:
+        return int(value)
+    return DEFAULT_COOLDOWN_HOURS
+
+
+def _event_key(item: dict) -> str:
+    """Match exact dated events even when a later source uses a known alias."""
+    from nexsandglass.language.events import identity
+    subject, anchors = identity(item["sentence"], item["kinds"])
+    fields = [item["kinds"][0], subject, sorted(anchors),
+              item["start"].isoformat(), item["end"].isoformat()]
+    return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
+
+
+def _proactive_items(conn, candidates: list, moment: float) -> list:
+    hours = _cooldown_hours()
+    active = set()
+    if hours and conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='followup_cooldowns'").fetchone():
+        active = {key for (key,) in conn.execute(
+            "SELECT event_key FROM followup_cooldowns WHERE applied_at > ? AND applied_at <= ?",
+            (moment - hours * 3600, moment))}
+    if not active:
+        candidates = candidates[:MAX_SHOWN]
+    # Do not echo a cooled event as part of another event's excerpt. A
+    # shared sentence stays indivisible, even if it mentions several events.
+    keyed = [dict(item, event_key=_event_key(item)) for item in candidates]
+    hidden = {(c["mem_id"], c["sentence"]) for c in keyed if c["event_key"] in active}
+    return [c for c in keyed if (c["mem_id"], c["sentence"]) not in hidden][:MAX_SHOWN]
+
+
+def record_applied(items: tuple[tuple[str, str], ...]) -> int:
+    """Cool only events that the trusted host confirmed in an applied prompt.
+
+    Recheck eligibility and the exact source/event pairing at confirmation.
+    Repeated confirmations during the interval never move its starting time.
+    """
+    from nexsandglass.core import memid
+    if not isinstance(items, tuple) or len(items) > MAX_SHOWN or any(
+            not isinstance(pair, tuple) or len(pair) != 2 or not all(isinstance(s, str) for s in pair)
+            for pair in items):
+        raise ValueError("invalid follow-up confirmation")
+    if not items or not enabled() or not _cooldown_hours():
+        return 0
+    conn = memid.get_conn()
+    if conn.in_transaction:
+        raise RuntimeError("pending transaction during follow-up confirmation")
+    # A slow writer must not hold up a response for the normal DB timeout.
+    timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    try:
+        conn.execute(f"PRAGMA busy_timeout={min(timeout, 50)}")
+        return _record_applied(conn, items)
+    except sqlite3.OperationalError as exc:
+        if str(exc).lower() in ("database is locked", "database is busy"):
+            return 0
+        raise
+    finally:
+        conn.execute(f"PRAGMA busy_timeout={timeout}")
+
+
+def _record_applied(conn, items):
+    from nexsandglass.core import clock
+    # Keep the potentially expensive event reconciliation off the write lock
+    # unless another connection changed the store in the meantime.
+    version = conn.execute("PRAGMA data_version").fetchone()
+    candidates = due(conn=conn, proactive=True)
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if version != conn.execute("PRAGMA data_version").fetchone():
+            candidates = due(conn=conn, proactive=True)
+        requested = set(items)
+        keys = {c["event_key"] for c in candidates if (c["mem_id"], c["event_key"]) in requested}
+        if not keys or not enabled():
+            return 0
+        moment = clock.utcnow().timestamp()
+        conn.execute("CREATE TABLE IF NOT EXISTS followup_cooldowns ("
+                     "event_key TEXT PRIMARY KEY, applied_at REAL NOT NULL) WITHOUT ROWID")
+        conn.execute("DELETE FROM followup_cooldowns WHERE applied_at <= ?",
+                     (moment - MAX_COOLDOWN_HOURS * 3600,))
+        conn.executemany("INSERT OR REPLACE INTO followup_cooldowns(event_key,applied_at) VALUES (?,?)",
+                         [(key, moment) for key in keys])
+    return len(keys)
+
+
+def due(now: Optional[datetime] = None, conn: Optional[sqlite3.Connection] = None, *,
+        proactive: bool = False) -> list:
+    """待跟进按优先级列出最多 MAX_SHOWN 件。主动提示遵守开关与冷却，手动查看保留完整候选。"""
     from nexsandglass.core import clock, memid, projection_jobs
+    if proactive and not enabled():
+        return []
     from nexsandglass.core.profile import _trusted
     conn = conn or memid.get_conn()
     _ensure(conn)
@@ -720,12 +812,15 @@ def due(now: Optional[datetime] = None, conn: Optional[sqlite3.Connection] = Non
         ks = tuple(kinds.split(","))
         # 正文按现在的样子重新抽一遍：被改写 / 隐去以后对不上的不列
         with observation.bind(observation.for_record(conn, mem_id, ts)):
-            sent = next((s for k2, a2, b2, s in extract(text, said) if k2 == ks and a2 == start and b2 == end), None)
+            parsed = extract(text, said)
+            sent = next((s for k2, a2, b2, s in parsed if k2 == ks and a2 == start and b2 == end), None)
         if sent is None:
             continue
         cands.append({"mem_id": mem_id, "kinds": ks, "start": start, "end": end, "said": said, "text": text,
                       "sentence": sent, "tokens": _tokens(sent),
                       "state": "awaiting" if end < today else "upcoming"})
+        if proactive and len(parsed) > 1:
+            cands[-1]["multi_event"] = True
     if not cands:
         return []
     # 同一类、日子重叠的：以后说的为准（「下周三面试」之后又说「明天面试」）
@@ -797,6 +892,8 @@ def due(now: Optional[datetime] = None, conn: Optional[sqlite3.Connection] = Non
 
     # 一段日期太长的（下个月、下周）往后排：具体的日子更该问
     out.sort(key=lambda c: ((c["end"] - c["start"]).days > 7, dist(c), -c["said"].timestamp()))
+    if proactive:
+        return _proactive_items(conn, out, reference_now.timestamp())
     return out[:MAX_SHOWN]
 
 
@@ -812,7 +909,7 @@ def _when(c: dict) -> str:
 
 def _excerpt(c: dict) -> str:
     flat = " ".join(str(c["text"]).split())
-    if len(flat) <= LINE_CHARS:
+    if len(flat) <= LINE_CHARS and not c.get("multi_event"):
         return flat
     s = " ".join(c["sentence"].split())
     return s
@@ -850,10 +947,10 @@ def render(now: Optional[datetime] = None, conn: Optional[sqlite3.Connection] = 
         refresh_ready(conn, deadline=deadline)
     try:
         from nexsandglass.core import clock
-        now = now or clock.now()
         if deadline is None:
             refresh(conn, max_rows=BATCH, wait=False)       # 不让会话开始等：老库的历史由后台补
-        got = due(now, conn)
+        got = due(now, conn, proactive=True)
+        now = now or clock.now()
     except Exception as e:
         logger.warning("待跟进读取失败（常驻块里先不放）: %s", e)
         return ""

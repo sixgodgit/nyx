@@ -3,6 +3,7 @@ nyx-commands —— 会话里的 /nyx 命令（v7.20.0，配套的 Hermes 普通
 
     /nyx                    帮助
     /nyx status             版本、记忆条数、有没有暂停、画像里各类有几条
+    /nyx delivery           当前聊天的上下文生成、发送、应用及采用统计
     /nyx pause              暂停记录：之后的对话不写进 Nyx（召回照常），直到 /nyx resume
     /nyx resume             恢复记录
     /nyx forget-last [N]    把这个会话最近 N 轮（默认 1）送进隔离区，回显忘掉的是哪几句；保留期内可以恢复
@@ -27,16 +28,18 @@ logger = logging.getLogger(__name__)
 
 _HELP_EN = """Nyx commands (run here, never sent to the model):
   /nyx status             version, number of memories, paused or not, what the profile holds
+  /nyx delivery           confirmed memory delivery in this chat
   /nyx pause              stop recording: what you say next is not remembered (recall keeps working)
   /nyx resume             start recording again
   /nyx forget-last [N]    move the last N turns of this chat (default 1) to the quarantine; restorable
-  /nyx follow-ups [on|off]  what the model is shown as coming up or just happened; turn it on or off"""
+  /nyx follow-ups [on|off]  list due events, including those on cooldown; turn it on or off"""
 _HELP_ZH = """Nyx 命令（在这里直接执行，不经过模型）：
   /nyx status             版本、记忆条数、有没有暂停、画像里有什么
+  /nyx delivery           当前聊天的记忆送达情况
   /nyx pause              暂停记录：接下来说的不会被记住（召回照常）
   /nyx resume             恢复记录
   /nyx forget-last [N]    把这个聊天最近 N 轮（默认 1）送进隔离区，可以恢复
-  /nyx follow-ups [on|off]  看模型现在看到的待跟进（快到了的、刚过去还不知道结果的）；打开或关掉"""
+  /nyx follow-ups [on|off]  查看待跟进事项，含冷却中的事项；打开或关掉"""
 
 
 def _t(en: str, zh: str) -> str:
@@ -121,6 +124,18 @@ def _status() -> str:
               f"Nyx {__version__} · {n} 条记忆 · 记录{rec}\n画像：{kinds}\n待跟进：{fu}\n数据：{_NB}")
 
 
+def _delivery(session_id: str) -> str:
+    from nexsandglass_hermes.delivery import session_report
+    r = session_report(session_id)
+    if r is None:
+        return _t("No active Nyx delivery report for this chat.", "当前聊天没有可用的 Nyx 送达记录。")
+    used = (f"{r['model_used']}/{r['assessed']}" if r["assessed"] else _t("unknown", "未知"))
+    return _t(f"Nyx · recent contexts in this chat\nGenerated {r['generated']} · confirmed sent {r['sent']} · "
+              f"confirmed applied {r['applied']}\nModel use among assessed contexts · {used}",
+              f"Nyx · 当前聊天近期的记忆上下文\n生成 {r['generated']} · 确认发送 {r['sent']} · "
+              f"确认应用 {r['applied']}\n模型采用情况（仅限已评审） · {used}")
+
+
 def _follow_ups(arg: str, source: Any) -> str:
     from nexsandglass.core import followups
     if arg in ("on", "off"):
@@ -144,8 +159,8 @@ def _follow_ups(arg: str, source: Any) -> str:
         return _t(f"Follow-ups: {state}. Nothing coming up in the next two days or waiting for news.",
                   f"待跟进：{state}。两天内没有要发生的事，也没有等着听结果的。")
     shown = "\n".join(followups.lines(got))
-    return _t(f"Follow-ups: {state}. A new conversation shows the model:\n{shown}",
-              f"待跟进：{state}。新对话开始时模型会看到：\n{shown}")
+    return _t(f"Follow-ups: {state}. Due events, including any on cooldown:\n{shown}",
+              f"待跟进：{state}。以下含冷却中的事项。\n{shown}")
 
 
 def _forget_last(n: int, session_id: str) -> str:
@@ -191,7 +206,7 @@ def handle(raw_args: str = "", source: Any = None, session_id: str = "", **_kw) 
         action = "follow-ups"
     if action in ("help", "-h", "--help", "?"):
         return _t(_HELP_EN, _HELP_ZH)
-    if action not in ("status", "pause", "resume", "forget-last", "follow-ups"):
+    if action not in ("status", "delivery", "pause", "resume", "forget-last", "follow-ups"):
         return _t(f"Unknown: /nyx {action}\n", f"没有这个命令：/nyx {action}\n") + _t(_HELP_EN, _HELP_ZH)
     why = allowed(action, source)
     if why:
@@ -199,6 +214,8 @@ def handle(raw_args: str = "", source: Any = None, session_id: str = "", **_kw) 
     try:
         if action == "status":
             return _status()
+        if action == "delivery":
+            return _delivery(session_id)
         if action == "follow-ups":
             return _follow_ups(parts[1].lower() if len(parts) > 1 else "", source)
         from nexsandglass.core import recording
@@ -222,5 +239,5 @@ def register(ctx) -> None:
     # import nexsandglass 会定下数据目录：先按当前 profile 的 nyx.json 定（同 nyx-reveal，v7.17.0）
     import nexsandglass_hermes
     nexsandglass_hermes.apply_data_dir()
-    ctx.register_command("nyx", handle, description="Nyx memory: status / pause / resume / forget-last / follow-ups",
-                         args_hint="status | pause | resume | forget-last [N] | follow-ups [on|off]")
+    ctx.register_command("nyx", handle, description="Nyx memory: status / delivery / pause / resume / forget-last / follow-ups",
+                         args_hint="status | delivery | pause | resume | forget-last [N] | follow-ups [on|off]")
