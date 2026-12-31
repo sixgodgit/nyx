@@ -179,6 +179,31 @@ def test_scoped_followup_requires_a_current_deliverable_focus(provider, reason):
                                        timeout_seconds=3, max_utf8_bytes=10 if reason == "too_small" else 500) == ""
 
 
+def test_byte_cap_cannot_turn_multiple_voice_sources_into_a_single_focus(provider):
+    from uuid import uuid4
+    originals = ("The first cobalt capsule is in the red drawer.",
+                 "The second cobalt capsule is in the blue pouch.")
+    ids = {record(provider, text): text for text in originals}
+    call = str(uuid4())
+    session = "conduit-voice:" + call
+    channel = "conduit_voice_recall"
+    scope = dict(call_id=call, turn_id=str(uuid4()), revision=1)
+    output = provider.voice_recall_block("cobalt capsule", session_id=session, voice_turn=scope,
+                                         max_utf8_bytes=150, timeout_seconds=3)
+    first = provider.context_trace(channel)
+    assert first["status"] == "partial" and first["omitted_count"] == 1
+    selected, = first["evidence_ids"]
+    assert ids[selected] in output and len(output.encode()) <= 150
+
+    scope.update(turn_id=str(uuid4()), revision=2, previous_revision=1)
+    assert provider.voice_recall_block("Where is it now?", session_id=session, voice_turn=scope,
+                                       timeout_seconds=3) == ""
+    assert "voice_focus_unavailable" in provider.context_trace(channel)["reason_codes"]
+    receipt = provider.context_trace(channel, request_id=first["request_id"])
+    assert receipt["queued"] is True
+    assert receipt["sent"] is receipt["applied"] is receipt["model_used"] is None
+
+
 def test_short_derived_summary_cannot_sneak_past_long_original_qualifier(provider, monkeypatch):
     long = "Cobalt capsule record: " + "important qualifier "*25 + "\nNOT available on Mondays."
     short = "Cobalt capsule storage is the blue drawer."
@@ -589,3 +614,21 @@ def test_queued_voice_is_retired_without_reading_sources(provider, monkeypatch, 
     thread.join(3)
     assert not thread.is_alive() and output == [""]
     lookup.assert_not_called()
+
+
+def test_too_large_location_correction_never_falls_back_to_replaced_source(provider):
+    from nexsandglass.core import clock
+    query = "Where is my brass compass?"
+    old = "My brass compass is in the blue jar."
+    new = "Correction: My brass compass is now in the oak box. " + "Added detail. " * 28
+    with clock.frozen("2026-03-01 10:00:00"):
+        original = record(provider, old)
+    with clock.frozen("2026-03-02 10:00:00"):
+        corrected = record(provider, new)
+    assert provider.voice_recall_block(query, max_utf8_bytes=160, timeout_seconds=3) == ""
+    output = provider.voice_recall_block(query, max_utf8_bytes=800, timeout_seconds=3)
+    assert new in output and old not in output
+    assert provider.context_trace("conduit_voice_recall")["evidence_ids"] == (corrected,)
+    with provider._store_context.bind():
+        assert memid.get(original)["text"] == old
+    assert old in provider.voice_recall_block("Where was my brass compass?", max_utf8_bytes=900, timeout_seconds=3)

@@ -76,7 +76,8 @@ def evaluate(rows):
             raise ValueError("inconsistent evidence labels")
 
         queued, sent, applied, model = (_flag(trace, key) for key in ("queued", "sent", "applied", "model_used"))
-        if (queued or sent) and trace.get("status") in ("expired", "empty", "error"):
+        if (queued or sent) and (trace.get("status") in ("expired", "empty", "error")
+                                 or (trace.get("channel") == "conduit_voice_recall" and not selected)):
             raise ValueError("no deliverable context")
         if (sent and queued is False) or (applied and not sent):
             raise ValueError("inconsistent transport confirmation")

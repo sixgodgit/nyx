@@ -1,0 +1,188 @@
+{
+  "typed": {
+    "7.36.0": {
+      "schema_version": 1,
+      "source": "synthetic_locker_v1",
+      "provider_calls": 22,
+      "payload_bytes": 449,
+      "timeout_ms": 750,
+      "targets": 20,
+      "retrieved": 18,
+      "unrelated": 14,
+      "stale_sources": 4,
+      "negative_controls": 2,
+      "empty_controls": 0,
+      "lookup_ms": {
+        "p50": 31.43,
+        "p95": 101.0
+      },
+      "model": {
+        "exact": 9,
+        "pairs": 10,
+        "paired": 4,
+        "changed_with_evidence": 4,
+        "baseline_unknown": 10,
+        "negative_unknown": 2,
+        "old_number": 0,
+        "corrected_targets": 6
+      },
+      "device_delivery": null,
+      "live_model_use": null,
+      "input": "reference_text"
+    },
+    "7.37.0": {
+      "schema_version": 1,
+      "source": "synthetic_locker_v1",
+      "provider_calls": 22,
+      "payload_bytes": 449,
+      "timeout_ms": 750,
+      "targets": 20,
+      "retrieved": 20,
+      "unrelated": 0,
+      "stale_sources": 0,
+      "negative_controls": 2,
+      "empty_controls": 2,
+      "lookup_ms": {
+        "p50": 33.78,
+        "p95": 102.94
+      },
+      "model": {
+        "exact": 11,
+        "pairs": 10,
+        "paired": 5,
+        "changed_with_evidence": 5,
+        "baseline_unknown": 10,
+        "negative_unknown": 2,
+        "old_number": 0,
+        "corrected_targets": 6
+      },
+      "device_delivery": null,
+      "live_model_use": null,
+      "input": "reference_text"
+    }
+  },
+  "asr": {
+    "7.36.0": {
+      "schema_version": 1,
+      "source": "synthetic_locker_v1",
+      "provider_calls": 22,
+      "payload_bytes": 449,
+      "timeout_ms": 750,
+      "targets": 20,
+      "retrieved": 14,
+      "unrelated": 12,
+      "stale_sources": 2,
+      "negative_controls": 2,
+      "empty_controls": 0,
+      "lookup_ms": {
+        "p50": 20.16,
+        "p95": 31.86
+      },
+      "model": {
+        "exact": 7,
+        "pairs": 10,
+        "paired": 2,
+        "changed_with_evidence": 2,
+        "baseline_unknown": 10,
+        "negative_unknown": 2,
+        "old_number": 0,
+        "corrected_targets": 6
+      },
+      "device_delivery": null,
+      "live_model_use": null,
+      "input": "supplied_transcripts"
+    },
+    "7.37.0": {
+      "schema_version": 1,
+      "source": "synthetic_locker_v1",
+      "provider_calls": 22,
+      "payload_bytes": 449,
+      "timeout_ms": 750,
+      "targets": 20,
+      "retrieved": 10,
+      "unrelated": 0,
+      "stale_sources": 0,
+      "negative_controls": 2,
+      "empty_controls": 2,
+      "lookup_ms": {
+        "p50": 22.98,
+        "p95": 99.34
+      },
+      "model": {
+        "exact": 6,
+        "pairs": 10,
+        "paired": 2,
+        "changed_with_evidence": 2,
+        "baseline_unknown": 10,
+        "negative_unknown": 2,
+        "old_number": 0,
+        "corrected_targets": 6
+      },
+      "device_delivery": null,
+      "live_model_use": null,
+      "input": "supplied_transcripts"
+    }
+  },
+  "whisper": {
+    "7.36.0": {
+      "schema_version": 1,
+      "source": "synthetic_locker_v1",
+      "provider_calls": 22,
+      "payload_bytes": 449,
+      "timeout_ms": 750,
+      "targets": 20,
+      "retrieved": 12,
+      "unrelated": 9,
+      "stale_sources": 0,
+      "negative_controls": 2,
+      "empty_controls": 1,
+      "lookup_ms": {
+        "p50": 19.43,
+        "p95": 37.36
+      },
+      "model": {
+        "exact": 6,
+        "pairs": 10,
+        "paired": 3,
+        "changed_with_evidence": 3,
+        "baseline_unknown": 10,
+        "negative_unknown": 2,
+        "old_number": 0,
+        "corrected_targets": 6
+      },
+      "device_delivery": null,
+      "live_model_use": null,
+      "input": "supplied_transcripts"
+    },
+    "7.37.0": {
+      "schema_version": 1,
+      "source": "synthetic_locker_v1",
+      "provider_calls": 22,
+      "payload_bytes": 449,
+      "timeout_ms": 750,
+      "targets": 20,
+      "retrieved": 10,
+      "unrelated": 3,
+      "stale_sources": 0,
+      "negative_controls": 2,
+      "empty_controls": 1,
+      "lookup_ms": {
+        "p50": 17.54,
+        "p95": 44.49
+      },
+      "model": {
+        "exact": 6,
+        "pairs": 10,
+        "paired": 3,
+        "changed_with_evidence": 3,
+        "baseline_unknown": 10,
+        "negative_unknown": 2,
+        "old_number": 0,
+        "corrected_targets": 6
+      },
+      "device_delivery": null,
+      "live_model_use": null,
+      "input": "supplied_transcripts"
+    }
+  }
+}

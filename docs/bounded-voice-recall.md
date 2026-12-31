@@ -40,10 +40,29 @@ A scoped client sends `voice_turn` with lowercase UUIDv4 strings for
 ID `conduit-voice:<call_id>`. A short supported follow-up can name the
 preceding queued result via `previous_revision`. Nyx checks the same call,
 a different utterance, the exact revision and a single trusted canonical
-source. It rereads the source and fits the entire evidence to the current
+source. If the budget dropped another eligible record, the sole remaining
+source cannot become a follow-up focus. Queue receipts remain independent.
+Nyx rereads the source and fits the entire evidence to the current
 budget. The in-memory cursor retains its source ID for 120 seconds, with a
 maximum of 32 calls per provider. The client rotates the call ID on reconnect
 or consent changes. Requests without these fields retain stateless recall.
+
+**Location questions**
+
+For supported Chinese and English questions about a specific object in a
+container, Nyx checks the object as well as the shared location word before
+packing lexical hits. Semantic candidates retain their existing gate.
+For current-location questions a strictly later, trusted, explicitly marked
+correction can displace an earlier direct statement about the same named
+item from the same origin. Both must be eligible candidates. A correction
+that cannot fit does not cause the displaced record to reappear.
+For example, “Correction: My red scarf is now on the chair.” can replace
+“My red scarf is in the cupboard.” for “Where is my red scarf?”.
+
+This is a limited rendering rule. It leaves the journal, general search
+and historical queries intact. Different wording, tied times, missing
+candidates and transcription errors can still lead to old or missing results.
+See the [local comparison](voice-check.md).
 
 **Evidence and isolation**
 

@@ -1314,9 +1314,11 @@ class NexSandglassProvider(MemoryProvider):
             if not read.current(self) or (packet.text and time.monotonic() >= deadline):
                 return ""
             if turn is not None:
-                # The next client request separately attests queue acceptance.
+                # A budget cut can leave one source while hiding a correction.
+                # Optional source errors can mark a complete rendering partial.
                 focus = None
-                if not followup and len(packet.evidence) == 1 and packet.evidence[0].trust_signal == "trusted":
+                if (not followup and not trace.omitted_count
+                        and len(packet.evidence) == 1 and packet.evidence[0].trust_signal == "trusted"):
                     focus = packet.evidence[0].source_mem_id
                 if (prior and prior.request_id and prior.turn.turn_id != turn.turn_id
                         and prior.turn.revision == turn.previous_revision and prior.expires > time.monotonic()):

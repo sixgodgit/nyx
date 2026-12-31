@@ -19,6 +19,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="nyx", allow_abbrev=False)
     sub = parser.add_subparsers(required=True)
     memory_cli.add_search_parser(sub)
+    voice = sub.add_parser("voice-check", help="test voice recall on isolated synthetic data", allow_abbrev=False)
+    inputs = voice.add_mutually_exclusive_group()
+    inputs.add_argument("--questions", action="store_true", help="print the fixed questions and exit")
+    inputs.add_argument("--transcripts", metavar="JSON", help="substitute final transcripts of the test questions")
+    voice.add_argument("--gguf", metavar="FILE", help="also test a trusted local model via llama-cpp-python")
     sub.add_parser("vault-setup", help="plan or provision a Linux systemd vault")
     sub.add_parser("doctor", help="run the standalone memory health checks")
     p = sub.add_parser("status", help="inspect deployment readiness", allow_abbrev=False)
@@ -36,6 +41,9 @@ def main(argv=None):
         mode.add_argument(*flags, action="store_true", help="apply the plan")
         mode.add_argument("--dry-run", action="store_true", help="preview only (default)")
     parsed = parser.parse_args(args)
+    if args[:1] == ["voice-check"]:
+        from . import voice_check
+        return voice_check.run(parsed)
     if args[:1] == ["search"]:
         return memory_cli.cmd_search(parsed)
     if args[:1] in (["setup"], ["recover"]):

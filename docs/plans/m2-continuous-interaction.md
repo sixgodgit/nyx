@@ -114,3 +114,24 @@ python tests/integration/voice_archive_check.py --json /tmp/nyx-voice-archive.js
 HERMES_AGENT_SRC=/path/to/hermes-agent python tests/integration/host_delivery_check.py --json /tmp/nyx-host-delivery.json
 python benchmarks/interaction_eval.py --json /tmp/nyx-interaction.json
 ```
+
+**M2-05 受控语音验收**
+
+7.37.0 的 [`nyx voice-check`](../voice-check.md) 在临时档案中通过真实语音入口重放固定问题，单独记录对照条件、目标命中、过期来源、无关注入和回答。支持外部转写与显式选择的本地 GGUF 模型。合成语音验证发现词面筛选在含误识别的输入上仍有取舍。下阶段应覆盖真实语音、混说、缺词、改口和不同说话人，不能根据受控结果推断通话采用率。
+
+对支持的找物问句，语音预算分配前先检查物品线索。已入选的可信同来源更正仅在明确指向同一命名物品且时间严格较晚时才会排除旧位置。预算导致其他证据落选时，只剩一条的结果不建立追问焦点。原始记录和历史查询保留。
+
+**主动跟进可行性验证**
+
+当前 Nyx 在会话开始时提供待跟进事项。用户可以通过 `/nyx follow-ups` 查看，或用 `/nyx follow-ups off` 关闭。开启会话内跟进不表示同意后台通知。
+
+- [Conduit Pulse](https://github.com/kaishi00/hermes-conduit/blob/b33a9699f5af1569c9b3182e2dc22dcacf0fb6ad/docs/FEATURE_MAP.md#L3403-L3429) 已支持用户启用的主动卡片。它有自己的记忆，[自动轮次通常绕过外部记忆提供方](https://github.com/kaishi00/hermes-conduit-notifier/blob/c5eef287e5a77bec90d1d1bb9434e2e809aeb3da/README.md#L3954-L3979)。开启前请核对读取范围，默认可能包含所有档案。
+- 在具备[脚本预检查](https://github.com/NousResearch/hermes-agent/blob/dd426db4b4372b3b86bee20b4d8c693b5b7f3c16/cron/scheduler_pregate.py#L73-L100)的 Hermes 中，调度器可在调用模型前执行本地筛选。用临时档案和合成事件复测可运行以下命令。
+
+```bash
+HERMES_AGENT_SRC=/path/to/hermes-agent python -I tests/integration/host_followup_check.py
+```
+
+这次只验证六个判断。面试结束尚未获知结果时允许唤醒，新增独立事项也可以唤醒。无事、关闭、已进入冷却、事件取消时保持静默。脚本只返回布尔值，未注册任务、调用模型、投递消息或启动推送。
+
+如果以后提供后台功能，建议由用户明确选择单一档案和已有的 [Bot Chat](https://github.com/kaishi00/hermes-conduit-notifier/blob/c5eef287e5a77bec90d1d1bb9434e2e809aeb3da/README.md#L222-L245)，默认关闭。按当地静默时段、每日上限、话题敏感性、用户忙闲与上次回应决定是否打扰。工具需在发送前重新确认用户意愿、当前档案、事件有效性和目标会话。已有冷却只代表上下文应用成功。后台通知应另行记录投递结果，未知时避免自动重发。Hermes 的预检查脚本报错或输出格式异常时可能继续调用模型，生产部署还需要独立的发送权限检查。

@@ -51,6 +51,8 @@ def test_relevance_is_separate_from_required_evidence_and_from_model_use():
     {"sent": True, "applied": True, "model_used": True, "used_evidence_ids": ["old"]},
     {"sent": True, "applied": True, "used_evidence_ids": ["new"]},
     {"request_id": " "}, {"evidence_ids": "new"}, {"evidence_ids": ["new", "new"]},
+    {"channel": "conduit_voice_recall", "evidence_ids": [], "status": "partial", "sent": True},
+    {"channel": "conduit_voice_recall", "evidence_ids": [], "queued": True},
     {"channel": "hermes_retrieval"}, {"status": "expired", "sent": True},
 ])
 def test_rejects_inconsistent_or_invalid_traces(bad):

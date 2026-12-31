@@ -5,6 +5,13 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.37.0 (2027-01-01) — Check voice recall with paired questions and protect corrected locations
+
+- Run `nyx voice-check` to exercise the bounded voice provider on disposable synthetic stores. It reports exact source hits, irrelevant records, stale sources, negative controls and local lookup times. Supply final test transcripts or a trusted local GGUF model for the [optional paired evaluation](https://github.com/sixgodgit/nyx/blob/main/docs/voice-check.md). There are no new required dependencies.
+- For supported English and Chinese item-location questions, Nyx filters lexical matches on a shared destination alone. An explicit, later trusted correction about the same named object can displace an old location before the voice byte limit is applied. This leaves saved records and historical queries intact. Noisy transcripts can lose otherwise useful matches.
+- A single source left after the voice budget excluded another record can no longer become the focus of a follow-up. Queue receipts remain independent. Offline scoring rejects positive queue or send labels for an empty per-turn voice block.
+- The evaluation uses synthetic speech and a local model. GPT-Live device delivery, answer attribution and long-term follow-up feedback remain unmeasured.
+
 ### v7.36.0 (2026-12-22) — Check memory delivery and space out follow-ups
 
 - Compatible Hermes hooks match complete Nyx context blocks in a request with the corresponding response. Use `/nyx delivery` with Nyx commands enabled to view counts in the active chat. Update the Hermes plugin entry as well as the Python package and restart Hermes to enable the hooks.

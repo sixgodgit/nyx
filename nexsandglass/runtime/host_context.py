@@ -218,6 +218,7 @@ def recall_host_context(request: RecallRequest, *, limit=None, heading="", inclu
     by_id = {ref.memory_id: ref for ref in mc.packet.evidence}
     objects = []
     seen_ids = set()
+    timestamps = {}
     for original in mc.objects:
         obj = original
         ref = by_id.get(obj.memory_id)
@@ -238,6 +239,7 @@ def recall_host_context(request: RecallRequest, *, limit=None, heading="", inclu
                 # The voice-sized unit is the original record, not a shorter
                 # derived assertion that might omit its qualifications. Rebind
                 # identity/trust to that record before rebuilding its evidence.
+                timestamps[ref.source_mem_id] = row["ts"]
                 obj.memory_id = ref.source_mem_id
                 obj.source_id = str(row["line_start"])
                 obj.provenance = "sandglass"
@@ -264,6 +266,10 @@ def recall_host_context(request: RecallRequest, *, limit=None, heading="", inclu
     if filter_relevance:
         from nexsandglass.core import relevance
         objects = relevance.keep(request.query, objects)
+    if _canonical_only and request.channel == "conduit_voice_recall":
+        from nexsandglass.language.locations import select_locations
+        authorized = {ref.memory_id for ref in mc.packet.evidence}
+        objects = select_locations(request.query, [obj for obj in objects if obj.memory_id in authorized], timestamps)
     refs = mc.packet.evidence
     dates = {}
     if include_dates:
