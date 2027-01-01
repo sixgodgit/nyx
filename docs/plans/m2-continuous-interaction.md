@@ -142,3 +142,11 @@ HERMES_AGENT_SRC=/path/to/hermes-agent python -I tests/integration/host_followup
 第一步采用[显式主题列表](../pulse-interests.md)。Nyx 仅在受信任的当前档案中按需只读查询。语言层识别明确兴趣或可能的撤回，来源、权限、时间和删除状态独立判断。Conduit notifier 在常规报告候选阶段用已有近期证据做关联。保留现有卡片、静默、去重和反馈机制，不向记忆提供方转交 Pulse 对话。
 
 [可复现联调](../../tests/integration/pulse_interests_check.py) 使用临时档案和真实插件发现。设置 `HERMES_AGENT_SRC` 与 `CONDUIT_NOTIFIER_SRC` 指向兼容的源码后，运行 `python tests/integration/pulse_interests_check.py`。模型由记录输入的桩替代，不对外发送。后续验收单列候选、实际展示、有用反馈和打扰率。若需回退，先移除档案配置中的 `memory.pulse_topics`。没有新表或迁移。
+
+**M2-06 离线验收与撤回顺序**
+
+`nyx pulse-check` 以独立临时库验证主题和日期，另以同次读取中的已知兴趣验证接口可用。用户明确撤回后，晚导入的旧表述不能恢复该兴趣。排序限于按写入序号选取的最近 2,048 条记录，按原记录时间倒序，同一时刻按写入序号倒序。日期范围、配置许可、来源、删除和暂停规则仍独立生效。
+
+[固定合成对照](../../benchmarks/results/m206_pulse_check_v1.json)在 7.38.1 源码中临时放入同一 `pulse_check.py`，对两版分别运行 `_isolated()`。样例围绕已知误判设计。它能检验回归，无法估算线上精度。配套插件联调用固定模型回复验证重复候选、静音规则和撤回，未向设备投递。
+
+[实际反馈评分](../pulse-interests.md#评估实际反馈)单独接受去标识的标注，按是否使用线索分别汇总。未观察到的展示与反馈保持未知，不以模型生成或候选入选代替展示。没有新增遥测，真机展示与长期反馈仍需获授权的独立验收。

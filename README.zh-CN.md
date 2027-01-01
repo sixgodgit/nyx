@@ -20,7 +20,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 >
 > Nyx 可以找回上周那条记录，供 Agent 说明你上次放钥匙的位置。钥匙现在是否还在那里，需要新的观察才能确认。
 
-**[v7.38.1](https://github.com/sixgodgit/nyx/releases/tag/v7.38.1)** 修复了部分嵌入 API 因默认客户端标识拒绝请求、导致语义索引无法补齐的问题。 [查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
+**[v7.39.0](https://github.com/sixgodgit/nyx/releases/tag/v7.39.0)** 新增 `nyx pulse-check` 离线自检，并修复了旧记录晚到时可能再次提起已撤回兴趣的问题。 [查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
@@ -39,7 +39,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 
 **可以直接把这段话发给负责安装的 Agent。**
 
-> 请为当前 Hermes 档案安装或升级 Nyx 到 7.38.1。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
+> 请为当前 Hermes 档案安装或升级 Nyx 到 7.39.0。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
 
 **在终端运行安装器**
 
@@ -50,13 +50,13 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 - 要求独立保险箱时，预览和应用都加 `--require-isolated`。
 
 ```bash
-uvx --from 'nyx-memory==7.38.1' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.39.0' nyx setup --dry-run --json
 ```
 
 上面的命令只预览变更。确认 `ok` 为 `true` 且 `actions` 符合预期后，再应用。
 
 ```bash
-uvx --from 'nyx-memory==7.38.1' nyx setup --apply --json
+uvx --from 'nyx-memory==7.39.0' nyx setup --apply --json
 ```
 
 看到 `ok=true` 和 `verified=true` 表示宿主核验通过。如果 `next_action` 为 `restart_hermes`，请重开终端会话，或在方便时执行 `hermes gateway restart`。安装器不会中断当前会话。
@@ -180,6 +180,8 @@ with StoreContext("./nyx-data").bind():
 
 **默认关闭。** 你可以在单人档案中指定允许关联的主题。Nyx 只提供匹配的主题名和当时的日期。Pulse 所用模型能看到这两项，以及原本就会读取的近期聊天。只升级 Nyx 不会开启该功能。[配置和关闭方法](https://github.com/sixgodgit/nyx/blob/main/docs/pulse-interests.md#中文)
 
+运行 `nyx pulse-check` 即可用临时档案验证 22 个场景，无需手机或模型。另可[对已去标识的报告反馈评分](https://github.com/sixgodgit/nyx/blob/main/docs/pulse-interests.md#离线验收)。
+
 <a id="memory-control"></a>
 
 ## 查找、更正和遗忘
@@ -221,7 +223,7 @@ with StoreContext("./nyx-data").bind():
 **安装中断时**，先停止并发安装和配置编辑，保留 `.nyx-installing`。在支持目录锁的 POSIX 系统上，用原档案、相同的保险箱依赖和隔离要求预览恢复。
 
 ```bash
-uvx --from 'nyx-memory==7.38.1' nyx recover --dry-run --json
+uvx --from 'nyx-memory==7.39.0' nyx recover --dry-run --json
 ```
 
 - `risk=safe` 且 `ok=true` 时，按计划用 `--apply` 替换 `--dry-run`。若没有待处理动作，无需重复执行。

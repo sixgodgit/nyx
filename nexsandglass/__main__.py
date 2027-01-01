@@ -19,6 +19,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="nyx", allow_abbrev=False)
     sub = parser.add_subparsers(required=True)
     memory_cli.add_search_parser(sub)
+    pulse = sub.add_parser("pulse-check", help="check synthetic interests or score Pulse feedback", allow_abbrev=False)
+    pulse.add_argument("--outcomes", metavar="JSON", help="score de-identified report outcomes instead of replaying")
     voice = sub.add_parser("voice-check", help="test voice recall on isolated synthetic data", allow_abbrev=False)
     inputs = voice.add_mutually_exclusive_group()
     inputs.add_argument("--questions", action="store_true", help="print the fixed questions and exit")
@@ -41,6 +43,9 @@ def main(argv=None):
         mode.add_argument(*flags, action="store_true", help="apply the plan")
         mode.add_argument("--dry-run", action="store_true", help="preview only (default)")
     parsed = parser.parse_args(args)
+    if args[:1] == ["pulse-check"]:
+        from . import pulse_check
+        return pulse_check.run(parsed)
     if args[:1] == ["voice-check"]:
         from . import voice_check
         return voice_check.run(parsed)

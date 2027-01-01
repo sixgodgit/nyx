@@ -1,0 +1,8 @@
+[
+  {"report_id":"r1","hint":true, "candidate":true, "shown":true, "helpful":true, "disruptive":false},
+  {"report_id":"r2","hint":true, "candidate":true, "shown":true, "helpful":null, "disruptive":true},
+  {"report_id":"r3","hint":true, "candidate":true, "shown":null, "helpful":null, "disruptive":null},
+  {"report_id":"r4","hint":true, "candidate":false,"shown":false,"helpful":null, "disruptive":null},
+  {"report_id":"r5","hint":false,"candidate":true, "shown":true, "helpful":false,"disruptive":null},
+  {"report_id":"r6","hint":false,"candidate":null, "shown":null, "helpful":null, "disruptive":null}
+]

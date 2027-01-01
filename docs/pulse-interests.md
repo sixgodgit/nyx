@@ -30,6 +30,35 @@ Only explicit, standalone first-person statements in supported Chinese or Englis
 
 The notifier may add at most one hint to the regular report's existing candidate prompt when it has corresponding recent evidence in this profile. The Pulse model provider can see the label and date alongside the report's usual inputs. The host still decides whether to show a card. The method is for a trusted host, with no tool or HTTP endpoint. It never searches the vault.
 
+## Offline checks
+
+Run `nyx pulse-check` with Nyx 7.39.0 or later. It starts an isolated process and calls the real provider against 22 synthetic histories in temporary stores. Each history has an independent positive control. A missing control makes the run fail, so an unavailable provider cannot earn credit for silence. The check does not read your conversations or tell you whether Conduit is installed.
+
+Look for 10 exact topic and date matches, 12 silent cases and no failed cases. The newest statement in the bounded window wins by recorded time. Write order breaks ties. The test covers late imports, a change of mind, emphasis, quoted examples and unrelated words. Model choice, display and feedback stay unknown in this replay.
+
+### Score separate observations
+
+Nyx does not automatically collect feedback. To score a previously labeled set, run the following command from a checkout with the [six synthetic example rows](../benchmarks/fixtures/m206_pulse_outcomes_v1.json), or substitute a local file you prepared.
+
+```bash
+nyx pulse-check --outcomes benchmarks/fixtures/m206_pulse_outcomes_v1.json
+```
+
+Use a UTF-8 JSON array up to 1 MiB. Include one row per regular report, counting retries once. Use a single private profile per batch. Choose one potential connection per report before labeling outcomes, including reports that stayed silent. Never include chat text, real IDs, topics or secrets.
+
+| Field | What to record |
+| --- | --- |
+| `report_id` | Unique local string such as `r1`. Omitted from output. |
+| `hint` | Whether the final candidate prompt contained the hint. Must be `true` or `false`. |
+| `candidate` | Whether the model proposed the connection before filtering. A candidate can exist without a hint. |
+| `shown` | Whether the user was shown the corresponding card. A candidate, selection or queued push alone cannot confirm display. |
+| `helpful` | Explicit feedback about usefulness, only for a confirmed display. |
+| `disruptive` | Explicit feedback about interruption, only for a confirmed display. A useful card can still arrive at a bad time. |
+
+Use `true`, `false` or `null` for the last four fields. Silence from the user leaves both feedback fields unknown. Scores separate reports with and without a hint. Each rate is yes divided by known observations for that metric. A missing denominator gives `null`. These groups are descriptive and cannot establish causation.
+
+The command exits with 0 for a passing synthetic replay or valid input, 1 for a replay failure and 2 for invalid input. It never writes the supplied reports to Nyx.
+
 ## 中文
 
 Nyx 7.38.0 提供可选的兴趣查询接口，需要支持它的 Conduit notifier。只升级 Nyx 不会启用后台分享。
@@ -48,3 +77,31 @@ Nyx 7.38.0 提供可选的兴趣查询接口，需要支持它的 Conduit notifi
 插件只把当前档案路径和配置里的主题列表交给 Nyx。Nyx 以只读方式检查最近 2,048 条记录，查找过去 365 天内、今天之前、长度不超过 512 字符的中英文第一人称明确表述。仅接受写入时已绑定可信用户来源的记录，过滤已删除和敏感内容，不查询保险箱。识别到后续撤回时会抑制旧兴趣。规则可能漏掉委婉表达或超出窗口的更正，若希望彻底排除某个主题，请从配置中移除它。
 
 Pulse 报告已有近期依据时，最多采用一条提示。Pulse 所用模型可以看到配置中的主题名和历史日期，以及原本就会收到的报告输入。Nyx 不会传出历史原文、记忆编号或保险箱内容。接口仅供受信任的宿主使用，没有新增聊天工具或 HTTP 接口。
+
+
+### 离线验收
+
+安装 7.39.0 后运行 `nyx pulse-check`。它在隔离进程中使用临时记忆库，调用真实 Nyx 提供方。每个场景都会额外验证一条确定能召回的对照兴趣，避免把接口故障算成正确沉默。预期应提示的 10 条主题和日期完全匹配，另 12 条不产生目标提示。记录时间决定先后，同一时间按写入顺序判断。该命令不检查手机和插件安装状态，也不会读取个人会话、调用模型或发送通知。
+
+### 评估实际反馈
+
+Nyx 不会自动采集反馈。可在仓库中运行下列命令检查[六条合成样例](../benchmarks/fixtures/m206_pulse_outcomes_v1.json)，也可以替换成独立标注的本地文件。
+
+```bash
+nyx pulse-check --outcomes benchmarks/fixtures/m206_pulse_outcomes_v1.json
+```
+
+文件为不超过 1 MiB 的 UTF-8 JSON 数组。同一批使用一个档案，每份常规报告只记一次，保留没有提醒的报告。事先选定每份报告要评估的一个关联，重试不重复计数。只填以下六个字段，勿放入聊天内容、主题、真实编号或密钥。
+
+| 字段 | 标注依据 |
+| --- | --- |
+| `report_id` | 本批唯一的临时代号，例如 `r1`，不会出现在汇总中 |
+| `hint` | 最终候选提示中是否含这条旧兴趣线索，必须是 `true` 或 `false` |
+| `candidate` | 过滤前模型是否生成对应候选，无提示也可以有候选 |
+| `shown` | 是否确认向用户展示了对应卡片，仅入选或排入推送队列不足以确认 |
+| `helpful` | 用户是否明确反馈有用，仅统计确认展示的卡片 |
+| `disruptive` | 用户是否明确反馈被打扰，仅统计确认展示的卡片。有用的提醒也可能时机不对 |
+
+后四项使用 `true`、`false` 或 `null`。未确认展示时两个反馈字段必须为 `null`。没有回应时也保留未知。命令按是否有线索分组，每项比率用肯定数除以该项已知数，没有已知样本时为 `null`。例如样例中有线索的两次展示，只有一次明确反馈有用，另一条为未知，因此应同时查看分母。分组统计不能证明因果关系。输入不会写入记忆库。
+
+自检通过或标注文件有效时退出码为 0，回放失败为 1，输入无效为 2。

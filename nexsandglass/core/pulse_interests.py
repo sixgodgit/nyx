@@ -66,13 +66,15 @@ def _database(provider, home):
 
 # Bound the scan before filtering or joining. SQL never returns IDs, assistant
 # turns, quarantined records or sources lacking a trusted write-time binding.
+# Backfilled history can arrive after a retraction. Resolve by the recorded
+# time within the bounded window, then by write order for identical times.
 _RECENT = """
     SELECT m.ts, m.text FROM memories AS m CROSS JOIN provenance AS p ON m.mem_id=p.mem_id
     WHERE m.seq >= COALESCE((SELECT seq FROM memories ORDER BY seq DESC LIMIT 1 OFFSET 2047), 0)
       AND m.sender='user' AND m.deleted_at IS NULL AND length(m.text) BETWEEN 1 AND 512
       AND p.origin='user' AND p.origin_class='principal' AND p.bound=1
       AND p.signal='trusted' AND p.sensitive=0
-    ORDER BY m.seq DESC
+    ORDER BY julianday(m.ts) DESC, m.seq DESC
 """
 
 
@@ -88,6 +90,7 @@ def read(provider, *, hermes_home, topics):
         hints = []
         pending = set(labels)
         with closing(sqlite_open.connect_readonly(str(db))) as conn:
+            conn.execute("PRAGMA temp_store=MEMORY")  # keep the bounded sort off disk
             conn.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
             for ts, text in conn.execute(_RECENT):
                 if time.monotonic() >= deadline:

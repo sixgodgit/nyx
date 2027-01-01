@@ -1,0 +1,42 @@
+{
+  "input": "synthetic",
+  "fixture": "nexsandglass/pulse_check.py",
+  "fixture_sha256": "f162e80d3be6adc4043e83ef502eae334accdee4d68339587020040e0ae5f441",
+  "baseline_commit": "6910036157db593d596aed686fe2547dfd8013e7",
+  "baseline": {
+    "input": "synthetic",
+    "cases": 22,
+    "expected_hints": 10,
+    "exact_hints": 5,
+    "expected_silence": 12,
+    "silent": 9,
+    "failed_cases": [
+      "zh_emphasis",
+      "zh_emphasis_about",
+      "zh_follow",
+      "en_follow",
+      "unrelated_negation",
+      "zh_withdrawn",
+      "en_withdrawn",
+      "late_import"
+    ],
+    "candidate": null,
+    "shown": null,
+    "helpful": null,
+    "disruptive": null
+  },
+  "candidate_version": "7.39.0",
+  "candidate": {
+    "input": "synthetic",
+    "cases": 22,
+    "expected_hints": 10,
+    "exact_hints": 10,
+    "expected_silence": 12,
+    "silent": 12,
+    "failed_cases": [],
+    "candidate": null,
+    "shown": null,
+    "helpful": null,
+    "disruptive": null
+  }
+}

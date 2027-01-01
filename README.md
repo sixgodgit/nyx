@@ -20,7 +20,7 @@ Nyx stores long-term memory locally for **one user**. It retrieves dated records
 >
 > Nyx can retrieve last week's note so the agent can tell you where you last left the key. Knowing whether it is still there takes a fresh observation.
 
-**[v7.38.1](https://github.com/sixgodgit/nyx/releases/tag/v7.38.1)** identifies Nyx on embedding requests so services that reject the default Python client can accept backfill and search. [Changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
+**[v7.39.0](https://github.com/sixgodgit/nyx/releases/tag/v7.39.0)** adds an offline Pulse check and keeps late imports from reviving a withdrawn interest. [Changelog](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
@@ -39,7 +39,7 @@ Nyx stores long-term memory locally for **one user**. It retrieves dated records
 
 **If your agent manages the host, give it this request.**
 
-> Install or upgrade Nyx to 7.38.1 for the active Hermes profile. Preview changes first. Preserve my memories, vault, data directory and permissions. Stop and explain any provider conflict, profile mismatch or failed safety check. Verify that Hermes loads Nyx and tell me if a restart is needed. Keep secrets, raw configuration and backups out of chat.
+> Install or upgrade Nyx to 7.39.0 for the active Hermes profile. Preview changes first. Preserve my memories, vault, data directory and permissions. Stop and explain any provider conflict, profile mismatch or failed safety check. Verify that Hermes loads Nyx and tell me if a restart is needed. Keep secrets, raw configuration and backups out of chat.
 
 **Run setup from a terminal**
 
@@ -50,13 +50,13 @@ Use the account and profile that run [Hermes](https://github.com/NousResearch/he
 - If isolation is required, add `--require-isolated` to both commands.
 
 ```bash
-uvx --from 'nyx-memory==7.38.1' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.39.0' nyx setup --dry-run --json
 ```
 
 The command above only previews changes. Check that `ok` is `true` and review `actions` before applying the plan.
 
 ```bash
-uvx --from 'nyx-memory==7.38.1' nyx setup --apply --json
+uvx --from 'nyx-memory==7.39.0' nyx setup --apply --json
 ```
 
 Look for `ok=true` and `verified=true`. If `next_action` is `restart_hermes`, reopen your terminal session or run `hermes gateway restart` when convenient. Setup leaves your active session running.
@@ -180,6 +180,8 @@ Suppose you once said “I like robotics.” A recent chat mentions a new roboti
 
 **Off by default.** Choose topics and a single private profile. Nyx shares only a matching label and the date of the earlier statement. Your Pulse model can see both, along with the chat context Pulse already uses. Updating Nyx alone cannot turn this on. [Requirements and controls](https://github.com/sixgodgit/nyx/blob/main/docs/pulse-interests.md)
 
+Run `nyx pulse-check` to try 22 cases in temporary profiles without a phone or a model. You can also [score de-identified report feedback](https://github.com/sixgodgit/nyx/blob/main/docs/pulse-interests.md#offline-checks).
+
 <a id="memory-control"></a>
 
 ## Find, correct and forget
@@ -221,7 +223,7 @@ Standalone and MCP users can select a store with `NEXSANDBASE_HOME`. If setup re
 **If setup stops midway**, stop concurrent installers and profile edits. Keep `.nyx-installing` in place. On POSIX hosts with directory locking, preview recovery using the original profile, vault dependencies and isolation requirements.
 
 ```bash
-uvx --from 'nyx-memory==7.38.1' nyx recover --dry-run --json
+uvx --from 'nyx-memory==7.39.0' nyx recover --dry-run --json
 ```
 
 - With `risk=safe` and `ok=true`, review the actions and replace `--dry-run` with `--apply` if needed. An empty action list needs no further work.

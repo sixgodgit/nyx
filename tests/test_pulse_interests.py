@@ -144,3 +144,34 @@ def test_reject_entire_invalid_allowlist(profile):
                    ("Robotics", "bad\nlabel"), ("Robotics", "a" * 49),
                    ("Robotics", "sk-proj-" + "Z" * 32)):
         assert not _read(profile, topics)
+
+
+def test_newest_statement_time_wins_when_writes_arrive_out_of_order(profile):
+    _write("I'm tired of robotics.", when="2026-03-08 10:00:00")
+    _write("I love robotics.", when="2026-03-01 11:00:00")
+    assert not _read(profile)
+    _write("I'm following robotics.", when="2026-03-09 10:00:00")
+    _write("I no longer like robotics.", when="2026-03-02 10:00:00")
+    assert _read(profile) == ({"topic": "Robotics", "date": "2026-03-09"},)
+    _write("Stop mentioning robotics.", when="2026-03-09 10:00:00")
+    assert not _read(profile)
+
+
+def test_separate_interests_keep_their_own_dates_and_retractions(profile):
+    _write("我特别喜欢AI。")
+    _write("I'm learning about art.", when="2026-03-02 01:00:00")
+    _write("I don't like startups or email.", when="2026-03-03 02:00:00")
+    assert _read(profile, ("AI", "art")) == (
+        {"topic": "art", "date": "2026-03-02"}, {"topic": "AI", "date": "2026-03-01"})
+    _write("别再提AI了。", when="2026-03-10 01:00:00")
+    assert _read(profile, ("AI", "art")) == ({"topic": "art", "date": "2026-03-02"},)
+
+
+def test_scan_is_still_limited_by_arrival_order(profile):
+    _write("I love robotics.", when="2026-03-09 10:00:00")
+    # Backfilled records count toward the read cap, whatever their date.
+    with memid.get_conn() as db:
+        db.executemany("INSERT INTO memories (mem_id,seq,ts,sender,text,content_hash) "
+                       "VALUES (?,?,'2026-03-01 10:00:00','agent','unrelated','')",
+                       [(f"fixture-{n}", n) for n in range(2, 2050)])
+    assert not _read(profile)

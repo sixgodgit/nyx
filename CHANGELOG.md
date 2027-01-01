@@ -5,6 +5,12 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.39.0 (2027-01-01) — Check Pulse interest hints and respect later retractions
+
+- Run `nyx pulse-check` to replay 22 fixed synthetic cases through the real provider in temporary profiles. Each case checks a separate positive control so an unavailable provider cannot pass by staying silent. No personal store, model, device or notification is required.
+- Nyx now considers the recorded time within the same bounded history window. Importing an older preference after a newer retraction no longer revives it. The matcher recognizes more explicit English and Chinese expressions, including “我特别喜欢陶艺”, and avoids treating “startups” as a withdrawal of “art”.
+- [Offline outcome scoring](https://github.com/sixgodgit/nyx/blob/main/docs/pulse-interests.md#offline-checks) separates candidate generation, display and feedback. Supply de-identified observations explicitly. No automatic telemetry or new sharing is enabled. Live Pulse reports still require a compatible notifier and opt-in configuration.
+
 ### v7.38.1 (2027-01-01) — Identify Nyx on embedding API requests
 
 - Fix [#51](https://github.com/sixgodgit/nyx/issues/51). Nyx sends `User-Agent: nyx-memory/7.38.1` for API-based semantic backfill and queries. This addresses HTTP 403 responses from services that reject Python's default client name. An endpoint can still enforce its own access rules.
