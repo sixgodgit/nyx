@@ -261,6 +261,7 @@ Chinese with `NYX_LANG=zh` (Hermes: `lang: zh`); with `auto`, a Chinese system l
 | `NYX_EMBED_MODEL` | local `paraphrase-multilingual-MiniLM-L12-v2`; API `text-embedding-3-small` | Embedding model |
 | `EMBEDDING_API_URL` / `EMBEDDING_API_KEY` | empty | OpenAI-compatible `/embeddings` |
 | `EMBEDDING_USER_AGENT` | `nyx-memory/<version>` | User-Agent for embedding requests. The environment overrides the profile. Use 1–256 printable ASCII characters. Blank or invalid values use the default. Keep secrets out. |
+| `EMBEDDING_API_HEADERS` | empty | Optional JSON object of relay headers for embedding requests (`HTTP-Referer` and `X-Title` only). The environment overrides the profile. Each value must be 1–256 printable ASCII characters; invalid entries are skipped individually. Keep secrets out. |
 | `NYX_EMBED_Z` | `3` | How far above background (robust z-score) a semantic hit must be to count as evidence |
 | `NYX_EMBED_WEIGHT` | `0.5` | Weight of the semantic vote in fusion (the lexical vote is 1) |
 | `NYX_EMBED_CACHE` | `~/.cache/nexsandglass/models` | Where local embedding models are stored |

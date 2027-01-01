@@ -230,6 +230,7 @@ dv.hunt("川菜馆")                 # -> [Phantom(token='川菜', refs=['msg-1'
 | `NYX_EMBED_MODEL` | 本地 `paraphrase-multilingual-MiniLM-L12-v2`；API `text-embedding-3-small` | 嵌入模型 |
 | `EMBEDDING_API_URL` / `EMBEDDING_API_KEY` | 空 | OpenAI 兼容 `/embeddings` |
 | `EMBEDDING_USER_AGENT` | `nyx-memory/<version>` | 嵌入请求的 User-Agent。环境变量优先于档案设置。使用 1 至 256 个可打印 ASCII 字符，空值或无效值使用默认标识。请勿填入密钥。 |
+| `EMBEDDING_API_HEADERS` | 空 | 嵌入请求的可选中继请求头（JSON 对象，目前仅支持 `HTTP-Referer` 和 `X-Title`）。环境变量优先于档案设置。每个值须为 1 至 256 个可打印 ASCII 字符，无效项会单独跳过。请勿填入密钥。 |
 | `NYX_EMBED_Z` | `3` | 语义命中要比背景高出多少（稳健 z 分数）才算证据 |
 | `NYX_EMBED_WEIGHT` | `0.5` | 融合时语义这一票的权重（词法一票是 1） |
 | `NYX_EMBED_CACHE` | `~/.cache/nexsandglass/models` | 本地嵌入模型的存放目录 |
