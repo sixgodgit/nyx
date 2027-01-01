@@ -831,6 +831,11 @@ class NexSandglassProvider(MemoryProvider):
         t.start()
         self._warm_thread = t
 
+    def pulse_interests(self, *, hermes_home: str, topics: tuple[str, ...]) -> tuple[dict, ...]:
+        """Optional host capability. Safe to call before initialize, never a tool."""
+        from nexsandglass.core.pulse_interests import read
+        return read(self, hermes_home=hermes_home, topics=topics)
+
     def voice_prompt_block(self, *, max_chars: int = _VOICE_CONTEXT_MAX_CHARS,
                            ready_timeout: float = _VOICE_READY_TIMEOUT_S) -> str:
         """Dedicated trusted startup facts under shared token and voice char caps."""

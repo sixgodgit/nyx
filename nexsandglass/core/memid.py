@@ -74,6 +74,7 @@ from nexsandglass.core import sqlite_open as _sqlite_open
 from nexsandglass.core import store_context as _store_context
 
 logger = logging.getLogger(__name__)
+DB_NAME = "nyx.db"
 
 def _nb() -> str:
     """当前数据目录。
@@ -124,10 +125,10 @@ def _belongs(path: Optional[str]) -> bool:
 def _db_path() -> str:
     context = _store_context.current()
     if context is not None:
-        return context.path("nyx.db")
+        return context.path(DB_NAME)
     if _DB is not None and _belongs(_DB):
         return _DB
-    return os.path.join(_nb(), "nyx.db")
+    return os.path.join(_nb(), DB_NAME)
 
 
 def _journal_path() -> str:
@@ -194,7 +195,7 @@ def set_db_path(path: str) -> None:
     """重定向 ID 中枢库路径（测试/迁移用）。所有线程的旧连接作废（各自下次使用时重开）。"""
     global _DB, _conn_path, _conn_gen
     if _store_context.current() is not None:
-        _store_context.canonical_path("nyx.db", path)
+        _store_context.canonical_path(DB_NAME, path)
         return
     with _conn_lock:
         _close_local()
@@ -298,7 +299,7 @@ def get_conn() -> sqlite3.Connection:
 def close_store_connections(context=None) -> None:
     """Close this thread's explicit-store connections, optionally for one root."""
     connections = getattr(_local, "store_connections", {})
-    target = context.path("nyx.db") if context is not None else None
+    target = context.path(DB_NAME) if context is not None else None
     for key, conn in list(connections.items()):
         if target is None or key == target:
             conn.close()

@@ -5,6 +5,11 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.38.0 (2027-01-01) — Optional interest hints for Conduit Pulse
+
+- A compatible host can ask Nyx for previously stated interests among up to twelve approved topics. Only matching labels and calendar dates leave the provider. The bounded read requires an explicitly pinned local store and honors pause, follow-up opt-out, source trust and deletion.
+- The first version recognizes a small set of explicit English and Chinese statements. It requires a [compatible notifier and opt-in configuration](https://github.com/sixgodgit/nyx/blob/main/docs/pulse-interests.md). Installing Nyx alone enables no background sharing, new model calls or notifications.
+
 ### v7.37.0 (2027-01-01) — Check voice recall with paired questions and protect corrected locations
 
 - Run `nyx voice-check` to exercise the bounded voice provider on disposable synthetic stores. It reports exact source hits, irrelevant records, stale sources, negative controls and local lookup times. Supply final test transcripts or a trusted local GGUF model for the [optional paired evaluation](https://github.com/sixgodgit/nyx/blob/main/docs/voice-check.md). There are no new required dependencies.

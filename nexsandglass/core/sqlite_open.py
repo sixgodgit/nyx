@@ -90,6 +90,14 @@ def vacuum(path: str, timeout: float = 30.0) -> Optional[str]:
         return str(e)
 
 
+def connect_readonly(path: str, *, timeout: float = 0.05) -> sqlite3.Connection:
+    """Open an existing snapshot reader without creating or migrating a store."""
+    from pathlib import Path
+    from nexsandglass.core import prodguard
+    prodguard.check(path)
+    return sqlite3.connect(Path(path).absolute().as_uri() + "?mode=ro", uri=True, timeout=timeout)
+
+
 def connect(path: str, *, timeout: float = 30.0, check_same_thread: bool = True,
             synchronous: Optional[str] = None,
             setup: Optional[Callable[[sqlite3.Connection], None]] = None,
