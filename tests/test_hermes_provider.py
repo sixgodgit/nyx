@@ -242,7 +242,8 @@ def test_config_roundtrip_backup_and_identity(tmp_path, monkeypatch):
     # v7.15.2：owner_ids / bots_are_external 不再出现在 hermes memory setup 里 —— Hermes 不向记忆提供器传发言人，
     # 这两项在那里从来不起作用（docs/secret-vault.md §2）。手写进 nyx.json 的仍然读（给会传 turn_author 的宿主）
     assert keys == {"data_dir", "prefetch_tokens", "context_tokens",
-                    "semantic", "embedding_model", "embedding_api_url", "embedding_api_key", "embedding_user_agent",
+                    "semantic", "embedding_model", "embedding_api_url", "embedding_api_key",
+                    "embedding_user_agent", "embedding_api_headers",
                     "rerank",                                                   # v7.14.0
                     "vault", "vault_reveal", "vault_kinds",                     # v7.15.0
                     "l3_llm",                                                   # v7.15.2
@@ -252,11 +253,15 @@ def test_config_roundtrip_backup_and_identity(tmp_path, monkeypatch):
     for f in p.get_config_schema():
         assert f["type"] in ("text", "integer", "number", "boolean")
 
+    relay = json.dumps({"HTTP-Referer": "https://example.com", "X-Title": "TestHost"})
     p.save_config({"owner_ids": "tg:42, alice", "prefetch_tokens": 300, "followup_cooldown_hours": 0, "junk": 1,
-                   "embedding_user_agent": "TestHost/1", "embedding_api_key": "sk-must-not-land-in-json"}, str(hh))
+                   "embedding_user_agent": "TestHost/1", "embedding_api_headers": relay,
+                   "embedding_api_key": "sk-must-not-land-in-json"}, str(hh))
     cfg = json.load(open(hh / "nyx.json", encoding="utf-8"))
-    assert cfg == {"prefetch_tokens": 300, "followup_cooldown_hours": 0, "embedding_user_agent": "TestHost/1"}
+    assert cfg == {"prefetch_tokens": 300, "followup_cooldown_hours": 0,
+                   "embedding_user_agent": "TestHost/1", "embedding_api_headers": relay}
     assert p._env_from(cfg)["EMBEDDING_USER_AGENT"] == "TestHost/1"
+    assert p._env_from(cfg)["EMBEDDING_API_HEADERS"] == relay
     assert p._env_from(cfg)["NYX_FOLLOWUP_COOLDOWN_HOURS"] == "0"
     nh.save_config({"owner_ids": "tg:42, alice"}, str(hh))
     assert p.identity_signature() == {"nyx.owner_ids": ["alice", "tg:42"]}

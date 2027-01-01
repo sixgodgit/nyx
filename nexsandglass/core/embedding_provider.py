@@ -91,15 +91,52 @@ class SentenceTransformerProvider(EmbeddingProvider):
         return self._model is not None
 
 
+def _is_safe_http_header_value(value: str) -> bool:
+    return 1 <= len(value) <= 256 and value.isascii() and value.isprintable()
+
+
 def api_user_agent() -> str:
     """Identify both embedding clients, even if a custom value is unsafe for HTTP."""
     from nexsandglass.core import settings
     from nexsandglass.core.sandglass_paths import __version__
 
     value = settings.get("EMBEDDING_USER_AGENT").strip(" ")
-    if 1 <= len(value) <= 256 and value.isascii() and value.isprintable():
+    if _is_safe_http_header_value(value):
         return value
     return f"nyx-memory/{__version__}"
+
+
+_ALLOWED_RELAY_HEADERS = {
+    "http-referer": "HTTP-Referer",
+    "x-title": "X-Title",
+}
+
+
+def api_relay_headers() -> dict[str, str]:
+    """Parse optional relay headers (HTTP-Referer, X-Title), skipping invalid entries individually."""
+    import json
+    from nexsandglass.core import settings
+
+    raw = settings.get("EMBEDDING_API_HEADERS").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except Exception:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    headers: dict[str, str] = {}
+    for key, val in parsed.items():
+        if not isinstance(key, str) or not isinstance(val, str):
+            continue
+        canonical = _ALLOWED_RELAY_HEADERS.get(key.strip().lower())
+        if canonical is None:
+            continue
+        cleaned = val.strip(" ")
+        if _is_safe_http_header_value(cleaned):
+            headers[canonical] = cleaned
+    return headers
 
 
 class ExternalAPIProvider(EmbeddingProvider):
@@ -111,6 +148,7 @@ class ExternalAPIProvider(EmbeddingProvider):
         from nexsandglass.core import credentials
         self._api_key = api_key or credentials.get("EMBEDDING_API_KEY")
         self._user_agent = api_user_agent()
+        self._relay_headers = api_relay_headers()
         self._model = model
         self._dim = EMBEDDING_DIM if "3-small" in model else 1536
 
@@ -119,10 +157,15 @@ class ExternalAPIProvider(EmbeddingProvider):
             return []
         try:
             import httpx
+            headers = {
+                **self._relay_headers,
+                "Authorization": f"Bearer {self._api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": self._user_agent,
+            }
             resp = httpx.post(
                 self._api_url,
-                headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json",
-                         "User-Agent": self._user_agent},
+                headers=headers,
                 json={"input": texts, "model": self._model},
                 timeout=30,
             )

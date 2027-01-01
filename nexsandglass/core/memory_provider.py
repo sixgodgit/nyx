@@ -580,6 +580,13 @@ class NexSandglassProvider(MemoryProvider):
     @staticmethod
     def _env_from(cfg: dict) -> dict:
         env = {e: str(cfg[k]) for k, e in _PROFILE_SETTINGS if cfg.get(k)}
+        raw_headers = cfg.get("embedding_api_headers")
+        if raw_headers:
+            env["EMBEDDING_API_HEADERS"] = (
+                json.dumps(raw_headers, ensure_ascii=False)
+                if isinstance(raw_headers, dict)
+                else str(raw_headers)
+            )
         if cfg.get("context_tokens") is not None:
             env["NYX_CONTEXT_TOKENS"] = str(cfg["context_tokens"])
         if cfg.get("followup_cooldown_hours") is not None:
@@ -2078,6 +2085,11 @@ class NexSandglassProvider(MemoryProvider):
              "description": _t("Optional embedding API User-Agent. Defaults to nyx-memory/<version>. "
                                "Use up to 256 printable ASCII characters. Do not include secrets.",
                                "嵌入 API 的 User-Agent，默认 nyx-memory/<版本号>。限 256 个可打印 ASCII 字符，请勿填入密钥。")},
+            {"key": "embedding_api_headers", "type": "text", "default": "",
+             "description": _t("Optional JSON object of relay headers for the embedding API (HTTP-Referer and X-Title only). "
+                               "Use up to 256 printable ASCII characters per value. Do not include secrets.",
+                               "嵌入 API 的可选中继请求头（JSON 对象，目前仅支持 HTTP-Referer 和 X-Title）。"
+                               "每个值限 256 个可打印 ASCII 字符，请勿填入密钥。")},
             {"key": "embedding_api_key", "type": "text", "secret": True, "env_var": "EMBEDDING_API_KEY",
              "description": _t("Key for the embedding API (kept by Hermes, not written to nyx.json).",
                                "嵌入 API 的密钥（存进 .env，不写 nyx.json）。")},

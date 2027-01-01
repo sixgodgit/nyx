@@ -118,9 +118,10 @@ class _Api:
     """OpenAI 兼容 /embeddings。只用标准库。"""
 
     def __init__(self, url: str, key: str, model: str):
-        from nexsandglass.core.embedding_provider import api_user_agent
+        from nexsandglass.core.embedding_provider import api_relay_headers, api_user_agent
         self.url, self.key, self.model = url, key, model
         self.user_agent = api_user_agent()
+        self.relay_headers = api_relay_headers()
         self.name = f"api:{model}"
 
     @property
@@ -130,10 +131,15 @@ class _Api:
     def encode(self, texts: List[str]) -> List[List[float]]:
         import json
         import urllib.request
+        headers = {
+            **self.relay_headers,
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.key}",
+            "User-Agent": self.user_agent,
+        }
         req = urllib.request.Request(
             self.url, data=json.dumps({"input": texts, "model": self.model}).encode(),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}",
-                     "User-Agent": self.user_agent})
+            headers=headers)
         with urllib.request.urlopen(req, timeout=60) as r:
             data = json.load(r)["data"]
         return [d["embedding"] for d in sorted(data, key=lambda d: d.get("index", 0))]
@@ -178,7 +184,7 @@ def _config_key() -> tuple:
     # 按 profile 读（v7.17.0）：两个 profile 配了不同的嵌入后端时，切换 profile 就重新解析
     return tuple(_settings.get(k) for k in (
         "NYX_EMBED", "NYX_EMBED_PROVIDER", "NYX_EMBED_MODEL", "EMBEDDING_API_URL",
-        "EMBEDDING_API_KEY", "EMBEDDING_USER_AGENT"))
+        "EMBEDDING_API_KEY", "EMBEDDING_USER_AGENT", "EMBEDDING_API_HEADERS"))
 
 
 def _problem(msg: str):
