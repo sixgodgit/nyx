@@ -91,6 +91,17 @@ class SentenceTransformerProvider(EmbeddingProvider):
         return self._model is not None
 
 
+def api_user_agent() -> str:
+    """Identify both embedding clients, even if a custom value is unsafe for HTTP."""
+    from nexsandglass.core import settings
+    from nexsandglass.core.sandglass_paths import __version__
+
+    value = settings.get("EMBEDDING_USER_AGENT").strip(" ")
+    if 1 <= len(value) <= 256 and value.isascii() and value.isprintable():
+        return value
+    return f"nyx-memory/{__version__}"
+
+
 class ExternalAPIProvider(EmbeddingProvider):
     """外部 Embedding API（OpenAI 兼容接口，可选）。"""
 
@@ -99,6 +110,7 @@ class ExternalAPIProvider(EmbeddingProvider):
         self._api_url = api_url or settings.get("EMBEDDING_API_URL")
         from nexsandglass.core import credentials
         self._api_key = api_key or credentials.get("EMBEDDING_API_KEY")
+        self._user_agent = api_user_agent()
         self._model = model
         self._dim = EMBEDDING_DIM if "3-small" in model else 1536
 
@@ -109,7 +121,8 @@ class ExternalAPIProvider(EmbeddingProvider):
             import httpx
             resp = httpx.post(
                 self._api_url,
-                headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
+                headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json",
+                         "User-Agent": self._user_agent},
                 json={"input": texts, "model": self._model},
                 timeout=30,
             )
@@ -153,17 +166,14 @@ _provider: Optional[EmbeddingProvider] = None
 
 
 def get_embedding_provider() -> EmbeddingProvider:
-    """获取全局 EmbeddingProvider 单例（优先本地，可选外部 API）。"""
+    """Only share the local model. API clients hold profile-specific headers."""
     global _provider
-    if _provider is not None:
-        return _provider
-    # 检查是否配置外部 API
     from nexsandglass.core import settings
     api_url = settings.get("EMBEDDING_API_URL")
     if api_url:
-        _provider = ExternalAPIProvider(api_url=api_url)
-        if _provider.available:
-            return _provider
+        return ExternalAPIProvider(api_url=api_url)
+    if _provider is not None:
+        return _provider
     # 默认本地
     local = SentenceTransformerProvider()
     if local.available:

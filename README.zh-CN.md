@@ -20,7 +20,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 >
 > Nyx 可以找回上周那条记录，供 Agent 说明你上次放钥匙的位置。钥匙现在是否还在那里，需要新的观察才能确认。
 
-**[v7.38.0](https://github.com/sixgodgit/nyx/releases/tag/v7.38.0)** 为 Conduit Pulse 报告增加可选的兴趣提示，需要配套的 notifier 版本。 [查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
+**[v7.38.1](https://github.com/sixgodgit/nyx/releases/tag/v7.38.1)** 修复了部分嵌入 API 因默认客户端标识拒绝请求、导致语义索引无法补齐的问题。 [查看更新记录](https://github.com/sixgodgit/nyx/blob/main/CHANGELOG.md)
 
 <a id="quick-start"></a>
 
@@ -39,7 +39,7 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 
 **可以直接把这段话发给负责安装的 Agent。**
 
-> 请为当前 Hermes 档案安装或升级 Nyx 到 7.38.0。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
+> 请为当前 Hermes 档案安装或升级 Nyx 到 7.38.1。先预览变更，保留已有记忆、保险箱、数据目录和权限。如果已有其他记忆提供方、档案冲突或安全检查失败，请停止并说明原因。完成后验证 Hermes 能加载 Nyx，告诉我是否需要重启。不要把密钥、配置原文或备份发到聊天里。
 
 **在终端运行安装器**
 
@@ -50,13 +50,13 @@ Nyx 是为个人 Agent 设计的**本地、单用户长期记忆层**。它保�
 - 要求独立保险箱时，预览和应用都加 `--require-isolated`。
 
 ```bash
-uvx --from 'nyx-memory==7.38.0' nyx setup --dry-run --json
+uvx --from 'nyx-memory==7.38.1' nyx setup --dry-run --json
 ```
 
 上面的命令只预览变更。确认 `ok` 为 `true` 且 `actions` 符合预期后，再应用。
 
 ```bash
-uvx --from 'nyx-memory==7.38.0' nyx setup --apply --json
+uvx --from 'nyx-memory==7.38.1' nyx setup --apply --json
 ```
 
 看到 `ok=true` 和 `verified=true` 表示宿主核验通过。如果 `next_action` 为 `restart_hermes`，请重开终端会话，或在方便时执行 `hermes gateway restart`。安装器不会中断当前会话。
@@ -208,6 +208,7 @@ with StoreContext("./nyx-data").bind():
 | --- | --- |
 | `data_dir` | 默认 `~/.neurobase`。需要隔离的档案应使用不同目录。 |
 | `semantic` | `auto`、`local`、`api` 或 `off`，选择嵌入后端。 |
+| `embedding_user_agent` | 嵌入 API 的客户端标识，默认 `nyx-memory/<版本号>`。可用 `EMBEDDING_USER_AGENT` 覆盖。 |
 | `context_tokens` | 开场快照和当前上下文共用的估算预算，`0` 关闭相关自动上下文钩子。 |
 | `response_language` · `lang` | 分别设置首选回答语言和终端界面语言。 |
 | `followup_cooldown_hours` | 同一事项在确认应用后默认等待 24 小时再主动提示。可设 0 至 168 小时，0 关闭冷却。手动列表仍可查看冷却中的事项。 |
@@ -220,7 +221,7 @@ with StoreContext("./nyx-data").bind():
 **安装中断时**，先停止并发安装和配置编辑，保留 `.nyx-installing`。在支持目录锁的 POSIX 系统上，用原档案、相同的保险箱依赖和隔离要求预览恢复。
 
 ```bash
-uvx --from 'nyx-memory==7.38.0' nyx recover --dry-run --json
+uvx --from 'nyx-memory==7.38.1' nyx recover --dry-run --json
 ```
 
 - `risk=safe` 且 `ok=true` 时，按计划用 `--apply` 替换 `--dry-run`。若没有待处理动作，无需重复执行。

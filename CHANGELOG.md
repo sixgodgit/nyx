@@ -5,6 +5,12 @@ Benchmark section of the README and `benchmarks/`. Entries from v7.16.0 on are i
 
 nyx-memory（Nyx 夜神）各版本的改动、实测数字与取舍。最新的在最上面。v7.16.0 起的条目用英文，之前的是中文。
 
+### v7.38.1 (2027-01-01) — Identify Nyx on embedding API requests
+
+- Fix [#51](https://github.com/sixgodgit/nyx/issues/51). Nyx sends `User-Agent: nyx-memory/7.38.1` for API-based semantic backfill and queries. This addresses HTTP 403 responses from services that reject Python's default client name. An endpoint can still enforce its own access rules.
+- If your provider requires a particular client identifier, set `embedding_user_agent` in the active profile's `nyx.json` or use `EMBEDDING_USER_AGENT` for the process. Use up to 256 printable ASCII characters. Invalid values fall back to the versioned Nyx identifier. Keep credentials in the existing API key setting.
+- The legacy HTTP client also honors the setting and keeps API credentials scoped to its client. Changing the header leaves saved vectors intact. After restarting Hermes, check pending items with `hermes nyx doctor`.
+
 ### v7.38.0 (2027-01-01) — Optional interest hints for Conduit Pulse
 
 - A compatible host can ask Nyx for previously stated interests among up to twelve approved topics. Only matching labels and calendar dates leave the provider. The bounded read requires an explicitly pinned local store and honors pause, follow-up opt-out, source trust and deletion.

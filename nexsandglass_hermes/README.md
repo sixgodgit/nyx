@@ -64,6 +64,7 @@ instructions? Run `install` once more and it switches to an installation Hermes 
 | `semantic` | `auto` | Semantic search: `auto` (an API if configured; the local model if `nyx-memory[vector]` is installed; otherwise off) / `local` / `api` / `off` |
 | `embedding_model` | empty | Embedding model name; after a change, old vectors are dropped and rebuilt in the background |
 | `embedding_api_url` / `embedding_api_key` | empty | OpenAI-compatible `/embeddings`; the key goes only to `.env` |
+| `embedding_user_agent` | `nyx-memory/<version>` | User-Agent for embedding requests. The environment overrides the profile. Use 1–256 printable ASCII characters. Blank or invalid values use the default. Keep secrets out. |
 | `rerank` | `off` | `local` = rerank recall with a local multilingual cross-encoder (needs `[vector]`, ~470 MB download the first time). More accurate evidence recall (LoCoMo +4.7 points), but worse on preference questions and 0.3–1.5 s more per turn (CPU). See Benchmark in the main README |
 | `vault` | `off` | Secret vault (v7.15.0): tokens / API keys / passwords pasted into chat are stored encrypted and handed back to the user after confirmation. Hermes already ships cryptography, nothing extra to install. See "Secret vault" below |
 | `vault_reveal` | `direct` | `direct` = the value never passes through the model (needs the companion plugin `nyx-reveal`); `cli` = only in the terminal; `llm` = the value is given to the model to relay |

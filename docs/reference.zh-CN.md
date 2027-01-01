@@ -214,7 +214,7 @@ dv.hunt("川菜馆")                 # -> [Phantom(token='川菜', refs=['msg-1'
 **自检**：`python3 -m nexsandglass.doctor`（Hermes 里是 `hermes nyx doctor`；`--json` 机读；有项目失败时退出码 1）。升级后、或者觉得「记得不对」时先跑它。
 
 **Hermes 用户**：`hermes memory setup` 写入 `$HERMES_HOME/nyx.json`（`data_dir`、`prefetch_tokens`、
-语义检索的 `semantic` / `embedding_model` / `embedding_api_url` / `embedding_api_key`；密钥只进 `.env`），
+语义检索的 `semantic` / `embedding_model` / `embedding_api_url` / `embedding_user_agent` / `embedding_api_key`；密钥只进 `.env`），
 键见 [`nexsandglass_hermes/README.zh-CN.md`](https://github.com/sixgodgit/nyx/blob/main/nexsandglass_hermes/README.zh-CN.md)。
 
 **环境变量**（所有入口通用；Hermes 下环境变量优先于 `nyx.json`）：
@@ -229,6 +229,7 @@ dv.hunt("川菜馆")                 # -> [Phantom(token='川菜', refs=['msg-1'
 | `NYX_EMBED` | `auto` | 语义检索后端：`auto` / `local` / `api` / `off` |
 | `NYX_EMBED_MODEL` | 本地 `paraphrase-multilingual-MiniLM-L12-v2`；API `text-embedding-3-small` | 嵌入模型 |
 | `EMBEDDING_API_URL` / `EMBEDDING_API_KEY` | 空 | OpenAI 兼容 `/embeddings` |
+| `EMBEDDING_USER_AGENT` | `nyx-memory/<version>` | 嵌入请求的 User-Agent。环境变量优先于档案设置。使用 1 至 256 个可打印 ASCII 字符，空值或无效值使用默认标识。请勿填入密钥。 |
 | `NYX_EMBED_Z` | `3` | 语义命中要比背景高出多少（稳健 z 分数）才算证据 |
 | `NYX_EMBED_WEIGHT` | `0.5` | 融合时语义这一票的权重（词法一票是 1） |
 | `NYX_EMBED_CACHE` | `~/.cache/nexsandglass/models` | 本地嵌入模型的存放目录 |

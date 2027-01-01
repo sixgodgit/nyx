@@ -414,7 +414,8 @@ def _budget_blocks(blocks, budget: int) -> str:
 _PROFILE_SETTINGS = (("locale", "NYX_LOCALE"), ("timezone", "NYX_TIMEZONE"),
                      ("response_language", "NYX_RESPONSE_LANGUAGE"),
                      ("semantic", "NYX_EMBED"), ("embedding_model", "NYX_EMBED_MODEL"),
-                     ("embedding_api_url", "EMBEDDING_API_URL"), ("rerank", "NYX_RERANK"),
+                     ("embedding_api_url", "EMBEDDING_API_URL"),
+                     ("embedding_user_agent", "EMBEDDING_USER_AGENT"), ("rerank", "NYX_RERANK"),
                      ("vault", "NYX_VAULT"), ("vault_reveal", "NYX_VAULT_REVEAL"), ("vault_kinds", "NYX_VAULT_KINDS"),
                      ("l3_llm", "NYX_L3_LLM"), ("lang", "NYX_LANG"), ("auto_purge", "NYX_AUTO_PURGE"),
                      ("follow_ups", "NYX_FOLLOW_UPS"), ("context_tokens", "NYX_CONTEXT_TOKENS"))
@@ -2073,6 +2074,10 @@ class NexSandglassProvider(MemoryProvider):
             {"key": "embedding_api_url", "type": "text", "default": "",
              "description": _t("OpenAI-compatible /embeddings URL (optional; used when semantic is api or auto).",
                                "OpenAI 兼容 /embeddings 地址（选填；semantic=api 或 auto 时使用）。")},
+            {"key": "embedding_user_agent", "type": "text", "default": "",
+             "description": _t("Optional embedding API User-Agent. Defaults to nyx-memory/<version>. "
+                               "Use up to 256 printable ASCII characters. Do not include secrets.",
+                               "嵌入 API 的 User-Agent，默认 nyx-memory/<版本号>。限 256 个可打印 ASCII 字符，请勿填入密钥。")},
             {"key": "embedding_api_key", "type": "text", "secret": True, "env_var": "EMBEDDING_API_KEY",
              "description": _t("Key for the embedding API (kept by Hermes, not written to nyx.json).",
                                "嵌入 API 的密钥（存进 .env，不写 nyx.json）。")},
